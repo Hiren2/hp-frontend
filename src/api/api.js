@@ -4,10 +4,7 @@ import { getToken, clearAuth } from "../utils/auth";
 let isLoggingOut = false;
 
 const api = axios.create({
-  baseURL:
-    process.env.REACT_APP_API_URL ||
-    "https://hp-backend-ec7x.onrender.com/api",
-  timeout: 30000, // Render cold-start friendly timeout
+  baseURL: "https://hp-backend-ec7x.onrender.com/api",
 });
 
 api.interceptors.request.use(

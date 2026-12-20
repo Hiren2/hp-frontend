@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import Swal from "sweetalert2";
 import api from "../api/api";
 import { getToken } from "../utils/auth";
 import { useDomain } from "../context/DomainContext";
@@ -39,7 +40,6 @@ const fadeUp = {
   }
 };
 
-// --- Mouse-Tracking Spotlight Glass Container ---
 function SpotlightCard({
   children,
   className = "",
@@ -117,7 +117,6 @@ export default function ManagerOrders() {
     }
   }, []);
 
-  // Initial fetch + Zero-Refresh Real-Time SSE Stream (with Bearer Auth & auto-reconnect)
   useEffect(() => {
     fetchOrders();
 
@@ -180,7 +179,7 @@ export default function ManagerOrders() {
               try {
                 parsed = JSON.parse(dataStr);
               } catch {
-                // Ignore malformed payload
+                parsed = {};
               }
               const detail = parsed.serviceName
                 ? `${parsed.customerName || "Client"} booked ${parsed.serviceName}`
@@ -192,7 +191,7 @@ export default function ManagerOrders() {
               try {
                 parsed = JSON.parse(dataStr);
               } catch {
-                // Ignore malformed payload
+                parsed = {};
               }
               if (parsed.autoDelivered) {
                 showToastRef.current(
@@ -225,7 +224,24 @@ export default function ManagerOrders() {
 
   const updateStatus = async (id, status, notes = "") => {
     if (status === "Approved") {
-      if (!window.confirm(`Mark order as Approved?`)) return;
+      const result = await Swal.fire({
+        title: "Approve Request?",
+        text: "This will advance the order into the active fulfillment pipeline.",
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonColor: "#22d3ee",
+        cancelButtonColor: "#1e293b",
+        confirmButtonText: "Yes, Approve",
+        cancelButtonText: "Cancel",
+        background: "#080B14",
+        color: "#f8fafc",
+        customClass: {
+          popup: "border border-cyan-400/30 rounded-3xl shadow-[0_25px_90px_rgba(0,0,0,0.9)]",
+          confirmButton: "text-black font-black uppercase tracking-widest text-xs px-5 py-2.5 rounded-xl",
+          cancelButton: "font-bold uppercase tracking-widest text-xs px-5 py-2.5 rounded-xl"
+        }
+      });
+      if (!result.isConfirmed) return;
     }
 
     try {
@@ -344,7 +360,6 @@ export default function ManagerOrders() {
     <div className="min-h-screen bg-[#030308] text-white font-sans antialiased relative overflow-x-hidden selection:bg-fuchsia-500/40 selection:text-fuchsia-100">
       <Toast message={toast.message} type={toast.type} />
 
-      {/* Subtle Ambient Background Orbs & Architectural Grid */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:4.5rem_4.5rem] [mask-image:radial-gradient(ellipse_80%_60%_at_50%_10%,#000_60%,transparent_100%)]" />
         <div className="absolute top-[-20%] right-[-10%] w-[45vw] h-[45vw] bg-fuchsia-600/10 rounded-full blur-[160px]" />
@@ -357,7 +372,6 @@ export default function ManagerOrders() {
         animate="show"
         className="relative z-10 max-w-7xl mx-auto pt-8 px-4 pb-16 space-y-6"
       >
-        {/* V25 Liquid Glass Header */}
         <motion.div variants={fadeUp}>
           <SpotlightCard
             glowColor="rgba(217,70,239,0.18)"
@@ -386,7 +400,6 @@ export default function ManagerOrders() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                {/* Real-Time SSE Live Indicator */}
                 <div
                   className={`backdrop-blur-md px-4 py-2.5 rounded-xl border flex items-center gap-2.5 shrink-0 w-fit ${
                     streamLive
@@ -412,7 +425,6 @@ export default function ManagerOrders() {
               </div>
             </div>
 
-            {/* Talmo Pill Filters + Search Bar */}
             <div className="mt-6 pt-5 border-t border-white/[0.07] flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="inline-flex flex-wrap items-center p-1.5 rounded-2xl sm:rounded-full bg-black/60 border border-white/[0.08] backdrop-blur-xl w-fit">
                 {filterTabs.map((tab) => {
@@ -461,7 +473,6 @@ export default function ManagerOrders() {
           </SpotlightCard>
         </motion.div>
 
-        {/* Glass Orders Table */}
         <motion.div variants={fadeUp}>
           <div className="bg-[#080B14]/85 backdrop-blur-2xl rounded-[2rem] border border-white/[0.08] shadow-[0_25px_80px_rgba(0,0,0,0.75)] overflow-hidden">
             {filteredOrders.length === 0 ? (
@@ -609,7 +620,6 @@ export default function ManagerOrders() {
         </motion.div>
       </motion.div>
 
-      {/* Luxury Obsidian Reject Modal */}
       <AnimatePresence>
         {rejectModal.show && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">

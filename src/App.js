@@ -162,6 +162,17 @@ export default function App() {
     return () => window.removeEventListener("storage", handleStorageSync);
   }, []);
 
+  // Silent Render Backend Pre-Warmer (Wakes up server once per session on root health route)
+  useEffect(() => {
+    if (sessionStorage.getItem("hp_server_warmed")) return;
+    sessionStorage.setItem("hp_server_warmed", "1");
+
+    fetch("https://hp-backend-ec7x.onrender.com/", {
+      method: "GET",
+      keepalive: true
+    }).catch(() => {});
+  }, []);
+
   return (
     <AppErrorBoundary>
       <MotionConfig reducedMotion="user">

@@ -1,6 +1,8 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import api from "../api/api";
+import { getToken } from "../utils/auth";
+import { useDomain } from "../context/DomainContext";
 import Toast from "../components/Toast";
 import useToast from "../components/useToast";
 import {
@@ -16,7 +18,8 @@ import {
   CheckSquare,
   Sparkles,
   Search,
-  Activity
+  Activity,
+  Zap
 } from "lucide-react";
 
 const staggerContainer = {
@@ -73,11 +76,19 @@ export default function ManagerOrders() {
   const [orders, setOrders] = useState([]);
   const [filterTab, setFilterTab] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [streamLive, setStreamLive] = useState(false);
   const { toast, showToast } = useToast();
+  const { domain } = useDomain();
+  const labels = domain.labels;
 
   const [rejectModal, setRejectModal] = useState({ show: false, orderId: null });
   const [rejectReason, setRejectReason] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const showToastRef = useRef(showToast);
+  useEffect(() => {
+    showToastRef.current = showToast;
+  }, [showToast]);
 
   const getPendingDays = (createdAt) => {
     const created = new Date(createdAt);
@@ -102,15 +113,114 @@ export default function ManagerOrders() {
       });
       setOrders(sorted);
     } catch {
-      showToast("Failed to load orders", "error");
+      showToastRef.current("Failed to load orders", "error");
     }
-  }, [showToast]);
+  }, []);
 
+  // Initial fetch + Zero-Refresh Real-Time SSE Stream (with Bearer Auth & auto-reconnect)
   useEffect(() => {
     fetchOrders();
-    // Auto refresh every 10 seconds to catch auto-delivered statuses
-    const interval = setInterval(fetchOrders, 10000);
-    return () => clearInterval(interval);
+
+    const token = getToken();
+    if (!token) return;
+
+    let isMounted = true;
+    let reconnectTimer = null;
+    let controller = null;
+
+    const connectStream = async () => {
+      if (!isMounted) return;
+      controller = new AbortController();
+
+      try {
+        const streamUrl = `${api.defaults.baseURL}/manager/orders/stream`;
+        const response = await fetch(streamUrl, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "text/event-stream"
+          },
+          signal: controller.signal
+        });
+
+        if (!response.ok || !response.body) {
+          throw new Error("Stream unavailable");
+        }
+
+        if (isMounted) setStreamLive(true);
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+
+        while (isMounted) {
+          const { value, done } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const chunks = buffer.split("\n\n");
+          buffer = chunks.pop() || "";
+
+          for (const chunk of chunks) {
+            if (!chunk.trim() || chunk.startsWith(":")) continue;
+
+            let eventType = "message";
+            let dataStr = "";
+
+            for (const line of chunk.split("\n")) {
+              if (line.startsWith("event:")) {
+                eventType = line.slice(6).trim();
+              } else if (line.startsWith("data:")) {
+                dataStr += line.slice(5).trim();
+              }
+            }
+
+            if (eventType === "order_created") {
+              let parsed = {};
+              try {
+                parsed = JSON.parse(dataStr);
+              } catch {
+                // Ignore malformed payload
+              }
+              const detail = parsed.serviceName
+                ? `${parsed.customerName || "Client"} booked ${parsed.serviceName}`
+                : "New live order received!";
+              showToastRef.current(`⚡ Live Handoff: ${detail}`, "success");
+              fetchOrders();
+            } else if (eventType === "order_updated") {
+              let parsed = {};
+              try {
+                parsed = JSON.parse(dataStr);
+              } catch {
+                // Ignore malformed payload
+              }
+              if (parsed.autoDelivered) {
+                showToastRef.current(
+                  "📦 Order automatically marked as Delivered",
+                  "success"
+                );
+              }
+              fetchOrders();
+            }
+          }
+        }
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      } finally {
+        if (isMounted) {
+          setStreamLive(false);
+          reconnectTimer = setTimeout(connectStream, 5000);
+        }
+      }
+    };
+
+    connectStream();
+
+    return () => {
+      isMounted = false;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (controller) controller.abort();
+    };
   }, [fetchOrders]);
 
   const updateStatus = async (id, status, notes = "") => {
@@ -258,7 +368,7 @@ export default function ManagerOrders() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div>
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-fuchsia-500/10 border border-fuchsia-500/25 text-fuchsia-300 text-[10px] font-mono font-bold uppercase tracking-[0.25em] mb-3">
-                  <Sparkles size={12} /> Tier 02 :: Order Queue
+                  <Sparkles size={12} /> Tier 02 :: {labels.orders} Queue
                 </div>
                 <h2 className="text-2xl sm:text-4xl font-black flex items-center gap-3 tracking-tighter text-white">
                   <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-fuchsia-500/20 to-cyan-400/20 border border-fuchsia-400/30 flex items-center justify-center shrink-0">
@@ -270,15 +380,35 @@ export default function ManagerOrders() {
                   </span>
                 </h2>
                 <p className="text-white/50 mt-2 text-sm sm:text-base font-medium">
-                  Approve, process, and dispatch client service orders in real time.
+                  Approve, process, and dispatch {labels.roles.user.toLowerCase()}{" "}
+                  {labels.orders.toLowerCase()} in real time.
                 </p>
               </div>
 
-              <div className="bg-emerald-500/10 backdrop-blur-md px-4 py-2.5 rounded-xl border border-emerald-500/25 flex items-center gap-2.5 shrink-0 w-fit">
-                <Activity size={15} className="text-emerald-400 animate-pulse" />
-                <span className="text-xs font-mono font-bold tracking-wider uppercase text-emerald-300">
-                  Active Workflow: {activeWorkflowCount}
-                </span>
+              <div className="flex flex-wrap items-center gap-3">
+                {/* Real-Time SSE Live Indicator */}
+                <div
+                  className={`backdrop-blur-md px-4 py-2.5 rounded-xl border flex items-center gap-2.5 shrink-0 w-fit ${
+                    streamLive
+                      ? "bg-cyan-500/10 border-cyan-500/30 text-cyan-300"
+                      : "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                  }`}
+                >
+                  <Zap
+                    size={14}
+                    className={streamLive ? "text-cyan-300 animate-pulse" : "text-amber-300"}
+                  />
+                  <span className="text-xs font-mono font-bold tracking-wider uppercase">
+                    {streamLive ? "Live SSE Stream" : "Reconnecting..."}
+                  </span>
+                </div>
+
+                <div className="bg-emerald-500/10 backdrop-blur-md px-4 py-2.5 rounded-xl border border-emerald-500/25 flex items-center gap-2.5 shrink-0 w-fit">
+                  <Activity size={15} className="text-emerald-400 animate-pulse" />
+                  <span className="text-xs font-mono font-bold tracking-wider uppercase text-emerald-300">
+                    Active Workflow: {activeWorkflowCount}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -323,7 +453,7 @@ export default function ManagerOrders() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search client or service..."
+                  placeholder={`Search ${labels.roles.user.toLowerCase()} or ${labels.services.toLowerCase()}...`}
                   className="w-full bg-black/50 border border-white/[0.1] pl-10 pr-4 py-2.5 rounded-xl text-xs font-medium text-white placeholder-white/30 outline-none focus:border-fuchsia-400/50 focus:ring-2 focus:ring-fuchsia-500/15 transition-all"
                 />
               </div>
@@ -338,11 +468,11 @@ export default function ManagerOrders() {
               <div className="text-center py-20 text-white/40 px-4">
                 <Inbox size={64} className="mx-auto mb-4 opacity-25 text-fuchsia-300" />
                 <h3 className="text-xl font-black text-white/80 tracking-tight">
-                  {orders.length === 0 ? "All caught up!" : "No matching orders"}
+                  {orders.length === 0 ? "All caught up!" : "No matching records"}
                 </h3>
                 <p className="text-sm mt-2 text-white/45">
                   {orders.length === 0
-                    ? "There are no active orders in the pipeline."
+                    ? `There are no active ${labels.orders.toLowerCase()} in the pipeline.`
                     : "Try switching the filter tab or clearing your search."}
                 </p>
               </div>
@@ -351,8 +481,8 @@ export default function ManagerOrders() {
                 <table className="w-full border-collapse">
                   <thead className="bg-white/[0.03] text-left text-[11px] font-mono font-bold text-white/45 uppercase tracking-widest border-b border-white/[0.07]">
                     <tr>
-                      <th className="p-5">Customer</th>
-                      <th className="p-5">Service Details</th>
+                      <th className="p-5">{labels.roles.user}</th>
+                      <th className="p-5">{labels.services} Details</th>
                       <th className="p-5">Current Status</th>
                       <th className="p-5">Priority</th>
                       <th className="p-5">Pipeline Actions</th>
@@ -510,10 +640,10 @@ export default function ManagerOrders() {
                 Pipeline Override
               </p>
               <h2 className="text-2xl font-black text-white tracking-tight mb-2">
-                Reject Order
+                Reject Request
               </h2>
               <p className="text-white/45 text-xs sm:text-sm mb-6 leading-relaxed">
-                Provide a clear reason for rejecting this service request. This note will be visible to the client.
+                Provide a clear reason for rejecting this request. This note will be visible to the {labels.roles.user.toLowerCase()}.
               </p>
 
               <textarea

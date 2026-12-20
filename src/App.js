@@ -9,6 +9,7 @@ import {
 import { MotionConfig } from "framer-motion";
 import { AlertTriangle, RotateCcw, Home as HomeIcon } from "lucide-react";
 
+import { DomainProvider } from "./context/DomainContext";
 import Layout from "./components/Layout";
 import Chatbot from "./components/Chatbot";
 
@@ -175,138 +176,140 @@ export default function App() {
 
   return (
     <AppErrorBoundary>
-      <MotionConfig reducedMotion="user">
-        <Router>
-          <ScrollToTop />
-          <Routes>
-            {/* Public Routes */}
-            <Route path="/" element={<Home />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
+      <DomainProvider>
+        <MotionConfig reducedMotion="user">
+          <Router>
+            <ScrollToTop />
+            <Routes>
+              {/* Public Routes */}
+              <Route path="/" element={<Home />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
 
-            {/* Protected Application Shell */}
-            <Route
-              element={
-                <RequireAuth>
-                  <Layout />
-                  <Chatbot />
-                </RequireAuth>
-              }
-            >
-              {/* Customer Routes */}
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/services" element={<Services />} />
-              <Route path="/services/:id" element={<ServiceDetail />} />
-              <Route path="/my-orders" element={<MyOrders />} />
-              <Route path="/cart" element={<Cart />} />
-              <Route path="/checkout" element={<Checkout />} />
-              <Route path="/profile" element={<Profile />} />
-              <Route path="/wishlist" element={<Wishlist />} />
-              <Route path="/support" element={<Support />} />
-              <Route path="/change-password" element={<ChangePassword />} />
+              {/* Protected Application Shell */}
+              <Route
+                element={
+                  <RequireAuth>
+                    <Layout />
+                    <Chatbot />
+                  </RequireAuth>
+                }
+              >
+                {/* Customer Routes */}
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/services" element={<Services />} />
+                <Route path="/services/:id" element={<ServiceDetail />} />
+                <Route path="/my-orders" element={<MyOrders />} />
+                <Route path="/cart" element={<Cart />} />
+                <Route path="/checkout" element={<Checkout />} />
+                <Route path="/profile" element={<Profile />} />
+                <Route path="/wishlist" element={<Wishlist />} />
+                <Route path="/support" element={<Support />} />
+                <Route path="/change-password" element={<ChangePassword />} />
 
-              {/* Manager Routes */}
-              <Route
-                path="/manager/dashboard"
-                element={
-                  <RequireRole role="manager">
-                    <ManagerDashboard />
-                  </RequireRole>
-                }
-              />
-              <Route
-                path="/manager/orders"
-                element={
-                  <RequireRole role="manager">
-                    <ManagerOrders />
-                  </RequireRole>
-                }
-              />
+                {/* Manager Routes */}
+                <Route
+                  path="/manager/dashboard"
+                  element={
+                    <RequireRole role="manager">
+                      <ManagerDashboard />
+                    </RequireRole>
+                  }
+                />
+                <Route
+                  path="/manager/orders"
+                  element={
+                    <RequireRole role="manager">
+                      <ManagerOrders />
+                    </RequireRole>
+                  }
+                />
 
-              {/* Admin Routes (Business Level) */}
-              <Route
-                path="/admin/dashboard"
-                element={
-                  <RequireRole role="admin">
-                    <AdminStats />
-                  </RequireRole>
-                }
-              />
-              <Route
-                path="/admin/services"
-                element={
-                  <RequireRole role="admin">
-                    <AdminServices />
-                  </RequireRole>
-                }
-              />
-              <Route
-                path="/admin/managers"
-                element={
-                  <RequireRole role="admin">
-                    <AdminManagers />
-                  </RequireRole>
-                }
-              />
-              <Route
-                path="/admin/orders"
-                element={
-                  <RequireRole role="admin">
-                    <AdminOrderHistory />
-                  </RequireRole>
-                }
-              />
-              <Route
-                path="/admin/system-activity"
-                element={
-                  <RequireRole role="admin">
-                    <SystemActivity />
-                  </RequireRole>
-                }
-              />
-              <Route
-                path="/admin/reviews"
-                element={
-                  <RequireRole role="admin">
-                    <AdminReviews />
-                  </RequireRole>
-                }
-              />
+                {/* Admin Routes (Business Level) */}
+                <Route
+                  path="/admin/dashboard"
+                  element={
+                    <RequireRole role="admin">
+                      <AdminStats />
+                    </RequireRole>
+                  }
+                />
+                <Route
+                  path="/admin/services"
+                  element={
+                    <RequireRole role="admin">
+                      <AdminServices />
+                    </RequireRole>
+                  }
+                />
+                <Route
+                  path="/admin/managers"
+                  element={
+                    <RequireRole role="admin">
+                      <AdminManagers />
+                    </RequireRole>
+                  }
+                />
+                <Route
+                  path="/admin/orders"
+                  element={
+                    <RequireRole role="admin">
+                      <AdminOrderHistory />
+                    </RequireRole>
+                  }
+                />
+                <Route
+                  path="/admin/system-activity"
+                  element={
+                    <RequireRole role="admin">
+                      <SystemActivity />
+                    </RequireRole>
+                  }
+                />
+                <Route
+                  path="/admin/reviews"
+                  element={
+                    <RequireRole role="admin">
+                      <AdminReviews />
+                    </RequireRole>
+                  }
+                />
 
-              {/* Super Admin Routes (System Level) */}
-              <Route
-                path="/superadmin/dashboard"
-                element={
-                  <RequireRole role="superadmin">
-                    <SuperAdminDashboard />
-                  </RequireRole>
-                }
-              />
-              <Route
-                path="/superadmin/manage-roles"
-                element={
-                  <RequireRole role="superadmin">
-                    <SuperAdminManageAdmins />
-                  </RequireRole>
-                }
-              />
-              <Route
-                path="/superadmin/audit-logs"
-                element={
-                  <RequireRole role="superadmin">
-                    <SuperAdminAuditLogs />
-                  </RequireRole>
-                }
-              />
-            </Route>
+                {/* Super Admin Routes (System Level) */}
+                <Route
+                  path="/superadmin/dashboard"
+                  element={
+                    <RequireRole role="superadmin">
+                      <SuperAdminDashboard />
+                    </RequireRole>
+                  }
+                />
+                <Route
+                  path="/superadmin/manage-roles"
+                  element={
+                    <RequireRole role="superadmin">
+                      <SuperAdminManageAdmins />
+                    </RequireRole>
+                  }
+                />
+                <Route
+                  path="/superadmin/audit-logs"
+                  element={
+                    <RequireRole role="superadmin">
+                      <SuperAdminAuditLogs />
+                    </RequireRole>
+                  }
+                />
+              </Route>
 
-            {/* Fallback */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Router>
-      </MotionConfig>
+              {/* Fallback */}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Router>
+        </MotionConfig>
+      </DomainProvider>
     </AppErrorBoundary>
   );
 }

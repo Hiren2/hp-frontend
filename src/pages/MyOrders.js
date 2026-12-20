@@ -5,6 +5,7 @@ import GlobalLoader from "../components/GlobalLoader";
 import EmptyState from "../components/EmptyState";
 import { generateInvoice } from "../utils/generateInvoice";
 import { getUser } from "../utils/auth";
+import { useDomain } from "../context/DomainContext";
 
 import {
   Package,
@@ -25,6 +26,14 @@ import {
 } from "lucide-react";
 
 const STEPS = ["Pending", "Approved", "Processing", "Shipped", "Completed"];
+
+const escapeHtml = (str = "") =>
+  String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
 const staggerContainer = {
   hidden: { opacity: 0 },
@@ -288,6 +297,8 @@ export default function MyOrders() {
   const [selectedOrderId, setSelectedOrderId] = useState(null);
 
   const currentUser = getUser();
+  const { domain } = useDomain();
+  const labels = domain.labels;
 
   const [showModal, setShowModal] = useState(false);
   const [selectedService, setSelectedService] = useState(null);
@@ -363,7 +374,7 @@ export default function MyOrders() {
 
   const getDisplayName = () => {
     const raw = currentUser?.name?.trim();
-    if (!raw) return "Customer";
+    if (!raw) return labels.roles.user;
     return raw.split(" ")[0];
   };
 
@@ -373,15 +384,15 @@ export default function MyOrders() {
       const shortId = order._id.slice(-6).toUpperCase();
       const safeName = currentUser?.name
         ? currentUser.name.trim().replace(/\s+/g, "_")
-        : "Customer";
+        : labels.roles.user;
 
       if (typeof doc.setProperties === "function") {
         doc.setProperties({
-          title: `${getDisplayName()}'s Order Invoice #${shortId}`
+          title: `${getDisplayName()}'s ${labels.orders} Invoice #${shortId}`
         });
       }
 
-      doc.save(`${safeName}_Order_Invoice_${shortId}.pdf`);
+      doc.save(`${safeName}_Invoice_${shortId}.pdf`);
     } catch (err) {
       console.error("Download error:", err);
     }
@@ -392,7 +403,8 @@ export default function MyOrders() {
       const doc = await generateInvoice(order);
       const shortId = order._id.slice(-6).toUpperCase();
       const firstName = getDisplayName();
-      const tabTitle = `${firstName}'s Order Invoice #${shortId} | H&P Solutions`;
+      const tabTitle = `${firstName}'s ${labels.orders} Invoice #${shortId} | H&P Solutions`;
+      const safeTitle = escapeHtml(tabTitle);
 
       if (typeof doc.setProperties === "function") {
         doc.setProperties({ title: tabTitle });
@@ -408,7 +420,7 @@ export default function MyOrders() {
           <html lang="en">
             <head>
               <meta charset="utf-8" />
-              <title>${tabTitle}</title>
+              <title>${safeTitle}</title>
               <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
               <style>
                 html, body {
@@ -428,7 +440,7 @@ export default function MyOrders() {
               </style>
             </head>
             <body>
-              <iframe src="${blobUrl}" title="${tabTitle}"></iframe>
+              <iframe src="${blobUrl}" title="${safeTitle}"></iframe>
             </body>
           </html>
         `);
@@ -471,7 +483,7 @@ export default function MyOrders() {
   if (loading) {
     return (
       <div className="min-h-screen bg-[#030308] flex items-center justify-center">
-        <GlobalLoader text="Loading your orders..." />
+        <GlobalLoader text={`Loading your ${labels.orders.toLowerCase()}...`} />
       </div>
     );
   }
@@ -524,19 +536,19 @@ export default function MyOrders() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
               <div>
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/25 text-cyan-300 text-[10px] font-mono font-bold uppercase tracking-[0.25em] mb-3">
-                  <Sparkles size={12} /> Client Ledger
+                  <Sparkles size={12} /> {labels.roles.user} Ledger
                 </div>
-                <h1 className="text-2xl sm:text-4xl font-black flex items-center gap-3 tracking-tighter text-white">
+                <h1 className="text-2xl sm:text-4xl font-black flex items-center gap-3 tracking-tighter text-white uppercase">
                   <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-400/20 to-fuchsia-500/20 border border-cyan-400/30 flex items-center justify-center shrink-0">
                     <Package size={22} className="text-cyan-300" />
                   </span>
-                  ORDER{" "}
+                  {labels.orders}{" "}
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-fuchsia-400">
                     HISTORY.
                   </span>
                 </h1>
                 <p className="text-white/50 mt-2 text-sm sm:text-base font-medium">
-                  Select any order to inspect live fulfillment milestones and instant PDF invoices.
+                  Select any record to inspect live fulfillment milestones and instant PDF invoices.
                 </p>
               </div>
 
@@ -587,8 +599,8 @@ export default function MyOrders() {
         {orders.length === 0 ? (
           <motion.div variants={fadeUp} className="pt-6">
             <EmptyState
-              title="No orders found"
-              description="Head over to the Marketplace to get started."
+              title={`No ${labels.orders.toLowerCase()} found`}
+              description={`Head over to ${labels.servicesLong} to get started.`}
             />
           </motion.div>
         ) : filteredOrders.length === 0 ? (
@@ -597,12 +609,14 @@ export default function MyOrders() {
             className="bg-[#080B14]/80 border border-white/[0.08] rounded-[2rem] p-12 text-center text-white/45"
           >
             <Package size={36} className="mx-auto mb-3 opacity-50" />
-            <p className="font-bold text-white/70">No orders in this filter</p>
+            <p className="font-bold text-white/70">
+              No {labels.orders.toLowerCase()} in this filter
+            </p>
             <button
               onClick={() => setFilterTab("all")}
               className="mt-4 px-5 py-2 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-xs font-mono font-bold hover:bg-cyan-500/25 transition-colors"
             >
-              Show All Orders
+              Show All {labels.orders}
             </button>
           </motion.div>
         ) : (
@@ -647,7 +661,7 @@ export default function MyOrders() {
 
                         <div className="min-w-0">
                           <h3 className="text-base font-black text-white truncate tracking-tight group-hover:text-cyan-200 transition-colors">
-                            {order.service?.name || "Service Request"}
+                            {order.service?.name || `${labels.services} Request`}
                           </h3>
                           <div className="flex items-center gap-2.5 mt-1 text-[11px] font-mono text-white/45">
                             <span className="text-cyan-300/80 font-bold">
@@ -708,7 +722,7 @@ export default function MyOrders() {
                               <Receipt size={12} /> Live Receipt Preview
                             </div>
                             <h2 className="text-xl font-black text-white tracking-tight leading-snug">
-                              {activeOrder.service?.name || "Service Request"}
+                              {activeOrder.service?.name || `${labels.services} Request`}
                             </h2>
                             <p className="text-xs font-mono text-white/45 mt-1">
                               REF: #{activeOrder._id.slice(-6).toUpperCase()}
@@ -721,7 +735,7 @@ export default function MyOrders() {
                         <div className="grid grid-cols-2 gap-3 bg-black/45 p-4 rounded-2xl border border-white/[0.06]">
                           <div>
                             <p className="text-[10px] font-mono uppercase tracking-widest text-white/35">
-                              Order Date
+                              Booking Date
                             </p>
                             <p className="text-xs font-mono font-bold text-white mt-1">
                               {new Date(activeOrder.createdAt).toLocaleDateString()}
@@ -729,10 +743,10 @@ export default function MyOrders() {
                           </div>
                           <div>
                             <p className="text-[10px] font-mono uppercase tracking-widest text-white/35">
-                              Client
+                              {labels.roles.user}
                             </p>
                             <p className="text-xs font-bold text-white mt-1 truncate">
-                              {currentUser?.name || "Customer"}
+                              {currentUser?.name || labels.roles.user}
                             </p>
                           </div>
                           {(activeOrder.totalAmount !== undefined ||
@@ -764,7 +778,7 @@ export default function MyOrders() {
                                 />
                                 <div>
                                   <p className="text-[10px] font-mono font-bold text-rose-300 uppercase tracking-widest">
-                                    Manager's Note
+                                    {labels.roles.manager}'s Note
                                   </p>
                                   <p className="text-xs font-medium text-rose-100/85 mt-1 leading-relaxed">
                                     {activeOrder.managerNotes}
@@ -867,7 +881,7 @@ export default function MyOrders() {
 
                         <div className="pt-3 border-t border-white/[0.06] flex items-center justify-center gap-2 text-[10px] font-mono text-white/35">
                           <ShieldCheck size={13} className="text-emerald-400" />
-                          Verified H&P Enterprise Invoice
+                          Verified H&P {domain.shortLabel} Invoice
                         </div>
                       </div>
                     </SpotlightCard>
@@ -907,7 +921,7 @@ export default function MyOrders() {
               </button>
 
               <p className="text-[10px] font-mono font-bold uppercase tracking-[0.25em] text-amber-400 mb-1 text-center">
-                Service Feedback
+                {labels.feedback}
               </p>
               <h2 className="text-2xl font-black text-white tracking-tight mb-5 text-center">
                 Rate Experience

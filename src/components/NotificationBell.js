@@ -23,9 +23,11 @@ export default function NotificationBell() {
 
   const dropdownRef = useRef(null);
   const updatingRef = useRef(false);
+  const inFlightRef = useRef(false);
 
   const fetchNotifications = useCallback(async () => {
-    if (updatingRef.current) return;
+    if (updatingRef.current || inFlightRef.current) return;
+    inFlightRef.current = true;
     try {
       const res = await api.get("/notifications");
       if (!updatingRef.current && Array.isArray(res.data)) {
@@ -33,13 +35,31 @@ export default function NotificationBell() {
       }
     } catch (err) {
       console.error("FETCH ERROR:", err);
+    } finally {
+      inFlightRef.current = false;
     }
   }, []);
 
   useEffect(() => {
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 15000);
-    return () => clearInterval(interval);
+
+    const interval = setInterval(() => {
+      if (!document.hidden) {
+        fetchNotifications();
+      }
+    }, 45000);
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchNotifications();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [fetchNotifications]);
 
   useEffect(() => {

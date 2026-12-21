@@ -200,6 +200,15 @@ export default function Layout() {
     document.body.style.backgroundColor = "#030308";
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    const handleEsc = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", handleEsc);
+    return () => document.removeEventListener("keydown", handleEsc);
+  }, [open]);
+
   const fetchWishlistCount = useCallback(async () => {
     try {
       const res = await api.get("/auth/wishlist");
@@ -250,6 +259,7 @@ export default function Layout() {
   const profileImage = user?.image || null;
   const userRole = user.role?.toLowerCase()?.trim();
   const roleDisplay = getRoleLabel(user?.role);
+  const isDemoUser = Boolean(user?.isDemo);
   const normalizedPath = location.pathname.toLowerCase().replace(/\/$/, "");
 
   const domainAccentPill = {
@@ -653,10 +663,20 @@ export default function Layout() {
             {domain.shortLabel}
           </div>
 
-          <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.07] text-[10px] font-mono font-bold uppercase tracking-widest text-cyan-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]" />
-            {roleDisplay}
-          </div>
+          {isDemoUser ? (
+            <div className="hidden sm:block">
+              <DemoRoleSwitcher
+                user={user}
+                roleDisplay={roleDisplay}
+                variant="header"
+              />
+            </div>
+          ) : (
+            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.07] text-[10px] font-mono font-bold uppercase tracking-widest text-cyan-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]" />
+              {roleDisplay}
+            </div>
+          )}
 
           <NotificationBell />
 
@@ -787,6 +807,16 @@ export default function Layout() {
                 </motion.div>
               </div>
 
+              {isDemoUser && (
+                <div className="relative z-10 px-4 pb-3 sm:hidden">
+                  <DemoRoleSwitcher
+                    user={user}
+                    roleDisplay={roleDisplay}
+                    variant="sidebar"
+                  />
+                </div>
+              )}
+
               <motion.div
                 variants={listVariants}
                 initial="hidden"
@@ -856,7 +886,6 @@ export default function Layout() {
       </main>
 
       {userRole === "user" && <Chatbot />}
-      <DemoRoleSwitcher />
     </div>
   );
 }

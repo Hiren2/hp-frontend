@@ -185,7 +185,7 @@ function SidebarItem({
 export default function Layout() {
   const [user, setUser] = useState(getUser());
   const { cartCount } = useCart();
-  const { domain, domainId, getRoleLabel } = useDomain();
+  const { domain, domainId, getRoleLabel, syncDomainSession } = useDomain();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -227,6 +227,7 @@ export default function Layout() {
 
     const handleProfileUpdate = () => {
       setUser(getUser());
+      syncDomainSession();
     };
 
     const handleWishlistUpdate = () => {
@@ -243,15 +244,16 @@ export default function Layout() {
       window.removeEventListener("userProfileUpdated", handleProfileUpdate);
       window.removeEventListener("wishlistUpdated", handleWishlistUpdate);
     };
-  }, [fetchWishlistCount]);
+  }, [fetchWishlistCount, syncDomainSession]);
 
   useEffect(() => {
     const current = getUser();
     setUser(current);
+    syncDomainSession();
     if (current && current.role === "user") {
       fetchWishlistCount();
     }
-  }, [location.pathname, fetchWishlistCount]);
+  }, [location.pathname, fetchWishlistCount, syncDomainSession]);
 
   if (!user) return <Navigate to="/login" replace />;
 
@@ -653,15 +655,17 @@ export default function Layout() {
         </nav>
 
         <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
-          <div
-            className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold uppercase tracking-widest ${
-              domainAccentPill[domainId] || domainAccentPill.marketplace
-            }`}
-            title={`Active White-Label Mode: ${domain.name}`}
-          >
-            <Globe size={11} />
-            {domain.shortLabel}
-          </div>
+          {isDemoUser && (
+            <div
+              className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold uppercase tracking-widest ${
+                domainAccentPill[domainId] || domainAccentPill.marketplace
+              }`}
+              title={`Active Sandbox Mode: ${domain.name}`}
+            >
+              <Globe size={11} />
+              {domain.shortLabel}
+            </div>
+          )}
 
           {isDemoUser ? (
             <div className="hidden sm:block">
@@ -745,7 +749,8 @@ export default function Layout() {
                       H&P<span className="text-cyan-400">.</span>Solutions
                     </span>
                     <span className="text-[9px] font-mono uppercase tracking-[0.22em] text-cyan-300/70 flex items-center gap-1 mt-1">
-                      <Sparkles size={9} /> {domain.shortLabel} Mode
+                      <Sparkles size={9} />{" "}
+                      {isDemoUser ? `${domain.shortLabel} Mode` : domain.portalSubtitle}
                     </span>
                   </div>
                 </div>

@@ -47,48 +47,10 @@ import {
   Pause,
   MousePointer2,
   ShoppingCart,
-  ChevronRight
+  ChevronRight,
+  LogIn
 } from "lucide-react";
 
-// --- Framer Motion Variants ---
-const textReveal = {
-  hidden: { y: "110%", opacity: 0 },
-  show: {
-    y: 0,
-    opacity: 1,
-    transition: { duration: 0.85, ease: [0.22, 1, 0.36, 1] }
-  }
-};
-
-const staggerContainer = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.09, delayChildren: 0.1 }
-  }
-};
-
-const fadeUpVariant = {
-  hidden: { opacity: 0, y: 28, scale: 0.985 },
-  show: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] }
-  }
-};
-
-const floatAnim = {
-  y: [0, -14, 0],
-  transition: { duration: 6, repeat: Infinity, ease: "easeInOut" }
-};
-
-const floatVariantReverse = {
-  y: [0, 14, 0],
-  transition: { duration: 5, repeat: Infinity, ease: "easeInOut" }
-};
-
-// --- Explicit Theme Map (Prevents Tailwind Purge in Production) ---
 const ROLE_THEMES = {
   cyan: {
     icon: "text-cyan-400/70 group-hover:text-cyan-300",
@@ -132,108 +94,117 @@ const ROLE_THEMES = {
   }
 };
 
-// --- Apple-Style Smooth Depth-Glide Section Wrapper ---
+const floatAnim = {
+  y: [0, -12, 0],
+  transition: { duration: 6, repeat: Infinity, ease: "easeInOut" }
+};
+
+const floatReverse = {
+  y: [0, 12, 0],
+  transition: { duration: 5, repeat: Infinity, ease: "easeInOut" }
+};
+
+// Detects desktop viewport so mobile stays 60fps smooth without heavy GPU loops
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 : true
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const onChange = (e) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  return isDesktop;
+}
+
 function ScrollScene({ children, className = "", id }) {
   return (
     <motion.section
       id={id}
-      initial={{ opacity: 0, y: 40, scale: 0.985 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-      viewport={{ once: true, amount: 0.08 }}
-      transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
-      className={`will-change-transform ${className}`}
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      className={className}
     >
       {children}
     </motion.section>
   );
 }
 
-// --- 1. Live Interactive Neural Wallpaper (Mobile-Optimized 60fps Canvas) ---
-function LiveConstellationCanvas() {
+// Desktop-only neural constellation canvas (disabled on mobile for butter-smooth scroll)
+function LiveConstellationCanvas({ enabled }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
+    if (!enabled) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
-    let animationFrameId;
+    let frameId;
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
-    let isMobile = width < 768;
-
     const mouse = { x: -1000, y: -1000, radius: 170 };
-    const createParticles = (w, h, mobile) => {
-      const count = mobile
-        ? 22
-        : Math.min(75, Math.floor((w * h) / 18000));
-      const arr = [];
-      for (let i = 0; i < count; i++) {
-        arr.push({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          vx: (Math.random() - 0.5) * (mobile ? 0.25 : 0.45),
-          vy: (Math.random() - 0.5) * (mobile ? 0.25 : 0.45),
-          size: Math.random() * 1.6 + 0.7,
-          hue: Math.random() > 0.5 ? "34, 211, 238" : "217, 70, 239"
-        });
-      }
-      return arr;
+
+    const createParticles = (w, h) => {
+      const count = Math.min(65, Math.floor((w * h) / 20000));
+      return Array.from({ length: count }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.42,
+        vy: (Math.random() - 0.5) * 0.42,
+        size: Math.random() * 1.5 + 0.7,
+        hue: Math.random() > 0.5 ? "34, 211, 238" : "217, 70, 239"
+      }));
     };
 
-    let particles = createParticles(width, height, isMobile);
-
-    const handleResize = () => {
+    let particles = createParticles(width, height);
+    const onResize = () => {
       width = canvas.width = window.innerWidth;
       height = canvas.height = window.innerHeight;
-      isMobile = width < 768;
-      particles = createParticles(width, height, isMobile);
+      particles = createParticles(width, height);
     };
-
-    const handleMouseMove = (e) => {
-      if (isMobile) return;
+    const onMove = (e) => {
       mouse.x = e.clientX;
       mouse.y = e.clientY;
     };
-
-    const handleMouseLeave = () => {
+    const onLeave = () => {
       mouse.x = -1000;
       mouse.y = -1000;
     };
 
-    window.addEventListener("resize", handleResize);
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseleave", handleMouseLeave);
+    window.addEventListener("resize", onResize);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseleave", onLeave);
 
     const render = () => {
       ctx.clearRect(0, 0, width, height);
-
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         p.x += p.vx;
         p.y += p.vy;
-
         if (p.x < 0 || p.x > width) p.vx *= -1;
         if (p.y < 0 || p.y > height) p.vy *= -1;
 
         let alpha = 0.35;
-        if (!isMobile) {
-          const dxMouse = mouse.x - p.x;
-          const dyMouse = mouse.y - p.y;
-          const distMouse = Math.sqrt(dxMouse * dxMouse + dyMouse * dyMouse);
-
-          if (distMouse < mouse.radius) {
-            const force = (mouse.radius - distMouse) / mouse.radius;
-            p.x -= dxMouse * force * 0.015;
-            p.y -= dyMouse * force * 0.015;
-            alpha = 0.85;
-
-            ctx.beginPath();
-            ctx.strokeStyle = `rgba(34, 211, 238, ${force * 0.35})`;
-            ctx.lineWidth = 0.8;
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(mouse.x, mouse.y);
-            ctx.stroke();
-          }
+        const dxM = mouse.x - p.x;
+        const dyM = mouse.y - p.y;
+        const distM = Math.hypot(dxM, dyM);
+        if (distM < mouse.radius) {
+          const force = (mouse.radius - distM) / mouse.radius;
+          p.x -= dxM * force * 0.015;
+          p.y -= dyM * force * 0.015;
+          alpha = 0.85;
+          ctx.beginPath();
+          ctx.strokeStyle = `rgba(34, 211, 238, ${force * 0.32})`;
+          ctx.lineWidth = 0.8;
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(mouse.x, mouse.y);
+          ctx.stroke();
         }
 
         ctx.beginPath();
@@ -241,16 +212,12 @@ function LiveConstellationCanvas() {
         ctx.fillStyle = `rgba(${p.hue}, ${alpha})`;
         ctx.fill();
 
-        const linkDist = isMobile ? 95 : 130;
         for (let j = i + 1; j < particles.length; j++) {
           const p2 = particles[j];
-          const dx = p.x - p2.x;
-          const dy = p.y - p2.y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-
-          if (dist < linkDist) {
+          const dist = Math.hypot(p.x - p2.x, p.y - p2.y);
+          if (dist < 125) {
             ctx.beginPath();
-            ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - dist / linkDist) * 0.07})`;
+            ctx.strokeStyle = `rgba(255,255,255,${(1 - dist / 125) * 0.07})`;
             ctx.lineWidth = 0.6;
             ctx.moveTo(p.x, p.y);
             ctx.lineTo(p2.x, p2.y);
@@ -258,87 +225,55 @@ function LiveConstellationCanvas() {
           }
         }
       }
-
-      animationFrameId = requestAnimationFrame(render);
+      frameId = requestAnimationFrame(render);
     };
 
     render();
-
     return () => {
-      cancelAnimationFrame(animationFrameId);
-      window.removeEventListener("resize", handleResize);
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseleave", handleMouseLeave);
+      cancelAnimationFrame(frameId);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseleave", onLeave);
     };
-  }, []);
+  }, [enabled]);
 
+  if (!enabled) return null;
   return (
     <canvas
       ref={canvasRef}
-      className="fixed inset-0 z-0 pointer-events-none opacity-75"
+      className="fixed inset-0 z-0 pointer-events-none opacity-70"
     />
   );
 }
 
-// --- 2. Global Cursor Aura & Click Ripple Layer (Desktop Aura + Touch Ripple) ---
-function LuxuryCursorLayer() {
+// Desktop-only cursor aura
+function LuxuryCursorLayer({ enabled }) {
   const mouseX = useMotionValue(-400);
   const mouseY = useMotionValue(-400);
   const smoothX = useSpring(mouseX, { stiffness: 120, damping: 24 });
   const smoothY = useSpring(mouseY, { stiffness: 120, damping: 24 });
-  const [ripples, setRipples] = useState([]);
 
   useEffect(() => {
+    if (!enabled) return;
     const onMove = (e) => {
-      if (window.innerWidth < 768) return;
       mouseX.set(e.clientX);
       mouseY.set(e.clientY);
     };
-
-    const onClick = (e) => {
-      const id = Date.now() + Math.random();
-      setRipples((prev) => [
-        ...prev.slice(-3),
-        { id, x: e.clientX, y: e.clientY }
-      ]);
-      setTimeout(() => {
-        setRipples((prev) => prev.filter((r) => r.id !== id));
-      }, 650);
-    };
-
     window.addEventListener("mousemove", onMove);
-    window.addEventListener("click", onClick);
-    return () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("click", onClick);
-    };
-  }, [mouseX, mouseY]);
+    return () => window.removeEventListener("mousemove", onMove);
+  }, [enabled, mouseX, mouseY]);
 
+  if (!enabled) return null;
   return (
     <div className="fixed inset-0 z-[5] pointer-events-none overflow-hidden">
       <motion.div
         style={{ x: smoothX, y: smoothY }}
-        className="hidden md:block fixed -top-[220px] -left-[220px] w-[440px] h-[440px] rounded-full bg-[radial-gradient(circle,rgba(34,211,238,0.11)_0%,rgba(217,70,239,0.05)_40%,transparent_72%)] blur-2xl"
+        className="fixed -top-[220px] -left-[220px] w-[440px] h-[440px] rounded-full bg-[radial-gradient(circle,rgba(34,211,238,0.11)_0%,rgba(217,70,239,0.05)_40%,transparent_72%)] blur-2xl"
       />
-
-      <AnimatePresence>
-        {ripples.map((r) => (
-          <motion.span
-            key={r.id}
-            initial={{ opacity: 0.65, scale: 0 }}
-            animate={{ opacity: 0, scale: 2.4 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
-            style={{ left: r.x - 22, top: r.y - 22 }}
-            className="fixed w-11 h-11 rounded-full border border-cyan-400/65 shadow-[0_0_18px_rgba(34,211,238,0.4)]"
-          />
-        ))}
-      </AnimatePresence>
     </div>
   );
 }
 
-// --- 3. Magnetic Luxury Button ---
 function MagneticButton({ children, onClick, className = "" }) {
   const ref = useRef(null);
   const x = useMotionValue(0);
@@ -349,24 +284,21 @@ function MagneticButton({ children, onClick, className = "" }) {
   const handleMouseMove = (e) => {
     if (!ref.current || window.innerWidth < 768) return;
     const rect = ref.current.getBoundingClientRect();
-    const relX = e.clientX - (rect.left + rect.width / 2);
-    const relY = e.clientY - (rect.top + rect.height / 2);
-    x.set(relX * 0.22);
-    y.set(relY * 0.22);
-  };
-
-  const handleMouseLeave = () => {
-    x.set(0);
-    y.set(0);
+    x.set((e.clientX - (rect.left + rect.width / 2)) * 0.2);
+    y.set((e.clientY - (rect.top + rect.height / 2)) * 0.2);
   };
 
   return (
     <motion.button
+      type="button"
       ref={ref}
       style={{ x: springX, y: springY }}
-      whileTap={{ scale: 0.95 }}
+      whileTap={{ scale: 0.96 }}
       onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
+      onMouseLeave={() => {
+        x.set(0);
+        y.set(0);
+      }}
       onClick={onClick}
       className={className}
     >
@@ -375,36 +307,31 @@ function MagneticButton({ children, onClick, className = "" }) {
   );
 }
 
-// --- 4. Mouse-Tracking 3D Tilt Stage ---
 function Tilt3DStage({ children, className = "" }) {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
-  const rotateX = useSpring(useTransform(y, [-0.5, 0.5], [14, -14]), {
+  const rotateX = useSpring(useTransform(y, [-0.5, 0.5], [12, -12]), {
     stiffness: 140,
     damping: 18
   });
-  const rotateY = useSpring(useTransform(x, [-0.5, 0.5], [-16, 16]), {
+  const rotateY = useSpring(useTransform(x, [-0.5, 0.5], [-14, 14]), {
     stiffness: 140,
     damping: 18
   });
 
   const handleMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width - 0.5;
-    const py = (e.clientY - rect.top) / rect.height - 0.5;
-    x.set(px);
-    y.set(py);
-  };
-
-  const handleLeave = () => {
-    x.set(0);
-    y.set(0);
+    x.set((e.clientX - rect.left) / rect.width - 0.5);
+    y.set((e.clientY - rect.top) / rect.height - 0.5);
   };
 
   return (
     <div
       onMouseMove={handleMove}
-      onMouseLeave={handleLeave}
+      onMouseLeave={() => {
+        x.set(0);
+        y.set(0);
+      }}
       className={`perspective-1000 ${className}`}
     >
       <motion.div
@@ -417,7 +344,6 @@ function Tilt3DStage({ children, className = "" }) {
   );
 }
 
-// --- 5. Stripe-Style Spotlight Glass Card (Overflow & Width Safe) ---
 function SpotlightCard({
   children,
   className = "",
@@ -437,7 +363,7 @@ function SpotlightCard({
       onMouseMove={handleMouseMove}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className={`relative overflow-hidden transition-all duration-300 w-full min-w-0 ${className}`}
+      className={`relative overflow-hidden transition-colors duration-300 w-full min-w-0 ${className}`}
     >
       <div
         className="hidden md:block pointer-events-none absolute inset-0 transition-opacity duration-300"
@@ -451,8 +377,8 @@ function SpotlightCard({
   );
 }
 
-// --- CINEMA UPGRADE 1: Apple-Style Scroll-Lift Auto-Playing 4-Role Product Movie ---
-function InteractiveProductMovie({ onOpenDemo }) {
+// --- Auto-Playing 4-Role Product Walkthrough ---
+function InteractiveProductMovie({ onOpenDemo, onSignIn, isDesktop }) {
   const stageRef = useRef(null);
   const [sceneIdx, setSceneIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
@@ -462,17 +388,21 @@ function InteractiveProductMovie({ onOpenDemo }) {
     offset: ["start end", "center center"]
   });
 
-  const rawRotateX = useTransform(scrollYProgress, [0, 1], [12, 0]);
-  const rawScale = useTransform(scrollYProgress, [0, 1], [0.94, 1]);
-  const rotateX = useSpring(rawRotateX, { stiffness: 120, damping: 24 });
-  const scale = useSpring(rawScale, { stiffness: 120, damping: 24 });
+  const rotateX = useSpring(useTransform(scrollYProgress, [0, 1], [10, 0]), {
+    stiffness: 120,
+    damping: 24
+  });
+  const scale = useSpring(useTransform(scrollYProgress, [0, 1], [0.95, 1]), {
+    stiffness: 120,
+    damping: 24
+  });
 
   const scenes = [
     {
       id: "client",
       tier: "TIER 01",
       role: "Client Portal",
-      url: "portal.hpsolutions.io/services",
+      url: "hpsolutions.vercel.app/services",
       color: "cyan",
       cursorPos: { x: "72%", y: "66%" },
       headline: "Instant Service & Cart Checkout",
@@ -483,7 +413,7 @@ function InteractiveProductMovie({ onOpenDemo }) {
       id: "manager",
       tier: "TIER 02",
       role: "Manager Ops",
-      url: "portal.hpsolutions.io/manager/orders",
+      url: "hpsolutions.vercel.app/manager/orders",
       color: "fuchsia",
       cursorPos: { x: "78%", y: "50%" },
       headline: "One-Click Workflow Approvals",
@@ -494,31 +424,32 @@ function InteractiveProductMovie({ onOpenDemo }) {
       id: "admin",
       tier: "TIER 03",
       role: "Admin Analytics",
-      url: "portal.hpsolutions.io/admin/stats",
+      url: "hpsolutions.vercel.app/admin/stats",
       color: "emerald",
       cursorPos: { x: "60%", y: "42%" },
       headline: "Live Revenue & Role Control",
-      statusText: "MongoDB Aggregation • -40% Latency",
+      statusText: "MongoDB Aggregation • ~40% Faster",
       icon: <LineChart size={15} />
     },
     {
       id: "superadmin",
       tier: "TIER 04",
       role: "SuperAdmin Vault",
-      url: "portal.hpsolutions.io/superadmin/audit-logs",
+      url: "hpsolutions.vercel.app/superadmin/audit-logs",
       color: "rose",
       cursorPos: { x: "66%", y: "58%" },
-      headline: "Immutable Security Audit Stream",
-      statusText: "Forensic Hash Sealed • Zero Tampering",
+      headline: "Centralized Security Audit Stream",
+      statusText: "Audit Record Logged • Role Guarded",
       icon: <Key size={15} />
     }
   ];
 
   useEffect(() => {
     if (!isPlaying) return;
-    const timer = setInterval(() => {
-      setSceneIdx((prev) => (prev + 1) % scenes.length);
-    }, 3400);
+    const timer = setInterval(
+      () => setSceneIdx((prev) => (prev + 1) % scenes.length),
+      3500
+    );
     return () => clearInterval(timer);
   }, [isPlaying, scenes.length]);
 
@@ -526,12 +457,12 @@ function InteractiveProductMovie({ onOpenDemo }) {
   const t = ROLE_THEMES[active.color] || ROLE_THEMES.cyan;
 
   return (
-    <section ref={stageRef} className="py-16 sm:py-24 lg:py-32 relative z-10">
+    <section ref={stageRef} className="py-16 sm:py-24 lg:py-28 relative z-10">
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 sm:mb-12 gap-4 sm:gap-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 sm:mb-12 gap-4">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-fuchsia-500/10 border border-fuchsia-500/25 text-fuchsia-300 text-[10px] font-mono font-bold uppercase tracking-[0.2em] sm:tracking-[0.25em] mb-3">
-              <Play size={11} className="fill-fuchsia-300 shrink-0" /> Auto-Playing Walkthrough
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-fuchsia-500/10 border border-fuchsia-500/25 text-fuchsia-300 text-[10px] font-mono font-bold uppercase tracking-[0.2em] mb-3">
+              <Play size={11} className="fill-fuchsia-300 shrink-0" /> Interactive Walkthrough
             </div>
             <h2 className="text-[2rem] sm:text-5xl lg:text-6xl font-black tracking-tighter leading-[0.98]">
               WATCH THE 4-TIER{" "}
@@ -540,22 +471,19 @@ function InteractiveProductMovie({ onOpenDemo }) {
               </span>
             </h2>
           </div>
-
           <p className="text-white/55 text-sm max-w-md font-medium leading-relaxed">
             Our live service & order cart is a{" "}
-            <span className="text-white font-semibold">working RBAC blueprint</span>—watch how one user action ripples seamlessly across all 4 isolated dashboards.
+            <span className="text-white font-semibold">working RBAC blueprint</span>—see how one client action ripples cleanly across all 4 isolated dashboards.
           </p>
         </div>
 
-        {/* Scroll-Driven 3D Lift Container */}
-        <div className="perspective-1000">
+        <div className="md:perspective-1000">
           <motion.div
-            style={{ rotateX, scale }}
-            className="bg-[#070A14]/95 backdrop-blur-3xl rounded-[1.75rem] sm:rounded-[2.25rem] border border-white/[0.12] shadow-[0_30px_100px_rgba(0,0,0,0.92)] overflow-hidden relative w-full min-w-0"
+            style={isDesktop ? { rotateX, scale } : undefined}
+            className="bg-[#070A14] md:bg-[#070A14]/95 md:backdrop-blur-2xl rounded-[1.5rem] sm:rounded-[2.25rem] border border-white/[0.12] shadow-[0_24px_80px_rgba(0,0,0,0.85)] overflow-hidden relative w-full min-w-0"
           >
             <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-cyan-400 via-white to-fuchsia-500 z-20" />
 
-            {/* Browser Chrome Top Bar */}
             <div className="px-4 sm:px-7 py-3 sm:py-4 bg-white/[0.03] border-b border-white/[0.08] flex items-center justify-between gap-2.5">
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-rose-500/80" />
@@ -564,7 +492,7 @@ function InteractiveProductMovie({ onOpenDemo }) {
               </div>
 
               <div className="flex-1 min-w-0 flex justify-center">
-                <div className="flex items-center gap-1.5 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-black/60 border border-white/[0.08] font-mono text-[10px] sm:text-[11px] text-white/65 max-w-full min-w-0">
+                <div className="flex items-center gap-1.5 px-3 sm:px-4 py-1 rounded-full bg-black/60 border border-white/[0.08] font-mono text-[10px] sm:text-[11px] text-white/65 max-w-full min-w-0">
                   <Lock size={10} className="text-emerald-400 shrink-0" />
                   <span className="truncate">{active.url}</span>
                 </div>
@@ -582,9 +510,7 @@ function InteractiveProductMovie({ onOpenDemo }) {
               </button>
             </div>
 
-            {/* Browser Interior: Sidebar + Morphing Screen */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[380px] sm:min-h-[420px] relative">
-              {/* Role Rail (Horizontal Snap Pills on Mobile, Sidebar on Desktop) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[360px] sm:min-h-[410px] relative">
               <div className="lg:col-span-3 min-w-0 border-b lg:border-b-0 lg:border-r border-white/[0.07] p-3 sm:p-5 bg-black/35 flex lg:flex-col gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory">
                 {scenes.map((sc, idx) => {
                   const isCurrent = sceneIdx === idx;
@@ -600,16 +526,15 @@ function InteractiveProductMovie({ onOpenDemo }) {
                       className={`snap-start text-left px-3.5 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl border transition-all shrink-0 lg:w-full relative overflow-hidden ${
                         isCurrent
                           ? "bg-white/[0.08] border-white/25 text-white"
-                          : "bg-white/[0.02] lg:bg-transparent border-white/[0.06] lg:border-transparent text-white/50 hover:text-white/85 hover:bg-white/[0.03]"
+                          : "bg-white/[0.02] lg:bg-transparent border-white/[0.06] lg:border-transparent text-white/50 hover:text-white/85"
                       }`}
                     >
                       {isCurrent && (
-                        <motion.span
-                          layoutId="movieSidebarAccent"
+                        <span
                           className={`absolute left-0 top-2 bottom-2 w-1 rounded-full ${st.dot}`}
                         />
                       )}
-                      <div className="flex items-center justify-between gap-3 mb-0.5 sm:mb-1 pl-1.5">
+                      <div className="flex items-center justify-between gap-3 mb-0.5 pl-1.5">
                         <span className="text-[9px] sm:text-[10px] font-mono font-bold uppercase tracking-widest opacity-65">
                           {sc.tier}
                         </span>
@@ -623,34 +548,31 @@ function InteractiveProductMovie({ onOpenDemo }) {
                 })}
               </div>
 
-              {/* Right Morphing Live UI Stage */}
-              <div className="lg:col-span-9 min-w-0 p-4 sm:p-8 relative overflow-hidden flex flex-col justify-between bg-[radial-gradient(ellipse_75%_65%_at_65%_20%,rgba(34,211,238,0.09),transparent_70%)]">
-                {/* Animated Demo Cursor (Desktop Walkthrough Illusion) */}
-                <motion.div
-                  animate={{ left: active.cursorPos.x, top: active.cursorPos.y }}
-                  transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
-                  className="hidden sm:flex pointer-events-none absolute z-30 items-center gap-1.5"
-                >
-                  <div className="relative">
+              <div className="lg:col-span-9 min-w-0 p-4 sm:p-8 relative overflow-hidden flex flex-col justify-between bg-[radial-gradient(ellipse_75%_65%_at_65%_20%,rgba(34,211,238,0.08),transparent_70%)]">
+                {isDesktop && (
+                  <motion.div
+                    animate={{ left: active.cursorPos.x, top: active.cursorPos.y }}
+                    transition={{ duration: 1.0, ease: [0.16, 1, 0.3, 1] }}
+                    className="pointer-events-none absolute z-30 flex items-center gap-1.5"
+                  >
                     <MousePointer2
                       size={20}
-                      className="text-cyan-300 fill-cyan-400/40 drop-shadow-[0_0_12px_rgba(34,211,238,0.9)]"
+                      className="text-cyan-300 fill-cyan-400/40 drop-shadow-[0_0_12px_rgba(34,211,238,0.85)]"
                     />
-                    <span className="absolute -inset-2 rounded-full border border-cyan-300/60 animate-ping" />
-                  </div>
-                  <span className="px-2 py-0.5 rounded-md bg-cyan-400 text-black font-mono text-[9px] font-black uppercase shadow-lg">
-                    {active.role}
-                  </span>
-                </motion.div>
+                    <span className="px-2 py-0.5 rounded-md bg-cyan-400 text-black font-mono text-[9px] font-black uppercase shadow-lg">
+                      {active.role}
+                    </span>
+                  </motion.div>
+                )}
 
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={active.id}
-                    initial={{ opacity: 0, y: 16, scale: 0.985 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -14, scale: 0.985 }}
-                    transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-                    className="space-y-5 sm:space-y-6 w-full min-w-0"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.25 }}
+                    className="space-y-5 w-full min-w-0"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="min-w-0">
@@ -666,15 +588,12 @@ function InteractiveProductMovie({ onOpenDemo }) {
 
                       <div className="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[10px] sm:text-[11px] font-mono font-bold flex items-center gap-2 w-full sm:w-fit">
                         <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                        <span className="break-words leading-snug">
-                          {active.statusText}
-                        </span>
+                        <span className="break-words">{active.statusText}</span>
                       </div>
                     </div>
 
-                    {/* Role-Specific Animated Mini-Screen */}
                     {active.id === "client" && (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         {[
                           { name: "Enterprise Cloud Setup", price: "₹14,999", badge: "IN CART" },
                           { name: "RBAC Security Audit", price: "₹8,499", badge: "POPULAR" },
@@ -691,7 +610,7 @@ function InteractiveProductMovie({ onOpenDemo }) {
                             <span className="text-[9px] font-mono font-bold text-cyan-300 uppercase tracking-widest">
                               {item.badge}
                             </span>
-                            <p className="text-sm font-black text-white mt-1 break-words">
+                            <p className="text-sm font-black text-white mt-1">
                               {item.name}
                             </p>
                             <div className="flex items-center justify-between mt-3.5 pt-3 border-t border-white/[0.07]">
@@ -708,7 +627,7 @@ function InteractiveProductMovie({ onOpenDemo }) {
                     )}
 
                     {active.id === "manager" && (
-                      <div className="space-y-2.5 sm:space-y-3">
+                      <div className="space-y-2.5">
                         {[
                           { id: "#HP-4092", client: "rahul@enterprise.in", svc: "Enterprise Cloud Setup", st: "Approved" },
                           { id: "#HP-4091", client: "meera@campus.edu", svc: "RBAC Security Audit", st: "Processing" },
@@ -716,14 +635,14 @@ function InteractiveProductMovie({ onOpenDemo }) {
                         ].map((ord, i) => (
                           <div
                             key={ord.id}
-                            className={`p-3.5 sm:p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0 ${
+                            className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
                               i === 0
                                 ? "bg-fuchsia-500/10 border-fuchsia-400/40"
                                 : "bg-black/50 border-white/[0.08]"
                             }`}
                           >
                             <div className="min-w-0">
-                              <p className="text-sm font-black text-white break-words">
+                              <p className="text-sm font-black text-white">
                                 <span className="font-mono text-fuchsia-300 mr-2">
                                   {ord.id}
                                 </span>
@@ -742,15 +661,15 @@ function InteractiveProductMovie({ onOpenDemo }) {
                     )}
 
                     {active.id === "admin" && (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         {[
                           { k: "Gross Volume", v: "₹4,82,500", sub: "+28% this month" },
                           { k: "Active Nodes", v: "148 Users", sub: "12 Managers • 3 Admins" },
-                          { k: "Avg Fulfillment", v: "14 mins", sub: "99.9% SLA Met" }
+                          { k: "Avg Fulfillment", v: "14 mins", sub: "Aggregated Live" }
                         ].map((stat, i) => (
                           <div
                             key={i}
-                            className="p-4 sm:p-5 rounded-2xl bg-black/55 border border-emerald-400/25 min-w-0"
+                            className="p-4 rounded-2xl bg-black/55 border border-emerald-400/25"
                           >
                             <p className="text-[10px] font-mono uppercase tracking-widest text-white/45">
                               {stat.k}
@@ -767,7 +686,7 @@ function InteractiveProductMovie({ onOpenDemo }) {
                     )}
 
                     {active.id === "superadmin" && (
-                      <div className="p-3.5 sm:p-4 rounded-2xl bg-black/65 border border-rose-500/30 font-mono text-xs space-y-2.5">
+                      <div className="p-3.5 rounded-2xl bg-black/65 border border-rose-500/30 font-mono text-xs space-y-2.5">
                         {[
                           { ev: "ROLE_ELEVATED", by: "root@hpsolutions.com", st: "INFO" },
                           { ev: "ORDER_APPROVED", by: "manager@hpsolutions.com", st: "INFO" },
@@ -775,7 +694,7 @@ function InteractiveProductMovie({ onOpenDemo }) {
                         ].map((row, i) => (
                           <div
                             key={i}
-                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06] min-w-0"
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]"
                           >
                             <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2.5 min-w-0">
                               <span className="text-rose-400 font-bold text-[11px]">
@@ -795,9 +714,8 @@ function InteractiveProductMovie({ onOpenDemo }) {
                   </motion.div>
                 </AnimatePresence>
 
-                {/* Bottom Timeline Scrubber + Open Sandbox Button */}
-                <div className="mt-6 sm:mt-8 pt-4 sm:pt-5 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-2 w-full sm:w-64">
+                <div className="mt-6 pt-4 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-2 w-full sm:w-56">
                     {scenes.map((sc, idx) => (
                       <div
                         key={sc.id}
@@ -807,16 +725,9 @@ function InteractiveProductMovie({ onOpenDemo }) {
                         <motion.div
                           key={`${sc.id}-${sceneIdx}-${isPlaying}`}
                           initial={{ width: idx < sceneIdx ? "100%" : "0%" }}
-                          animate={{
-                            width:
-                              idx === sceneIdx
-                                ? "100%"
-                                : idx < sceneIdx
-                                ? "100%"
-                                : "0%"
-                          }}
+                          animate={{ width: idx <= sceneIdx ? "100%" : "0%" }}
                           transition={{
-                            duration: idx === sceneIdx && isPlaying ? 3.4 : 0.25,
+                            duration: idx === sceneIdx && isPlaying ? 3.5 : 0.25,
                             ease: "linear"
                           }}
                           className="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400"
@@ -825,12 +736,20 @@ function InteractiveProductMovie({ onOpenDemo }) {
                     ))}
                   </div>
 
-                  <MagneticButton
-                    onClick={onOpenDemo}
-                    className="w-full sm:w-fit justify-center px-6 py-3.5 sm:py-3 rounded-full bg-gradient-to-r from-cyan-400 via-white to-fuchsia-400 text-black font-black text-xs uppercase tracking-widest inline-flex items-center gap-2 shrink-0"
-                  >
-                    Try This Live <ArrowRight size={14} />
-                  </MagneticButton>
+                  <div className="flex flex-col sm:flex-row gap-2.5 w-full sm:w-auto">
+                    <MagneticButton
+                      onClick={onSignIn}
+                      className="w-full sm:w-fit justify-center px-5 py-3 rounded-full bg-white text-black hover:bg-cyan-300 font-black text-xs uppercase tracking-widest inline-flex items-center gap-2 transition-colors"
+                    >
+                      <LogIn size={14} /> Sign In
+                    </MagneticButton>
+                    <MagneticButton
+                      onClick={onOpenDemo}
+                      className="w-full sm:w-fit justify-center px-5 py-3 rounded-full bg-cyan-500/15 hover:bg-cyan-400/25 border border-cyan-400/40 text-cyan-200 font-black text-xs uppercase tracking-widest inline-flex items-center gap-2 transition-colors"
+                    >
+                      Try Sandbox <ArrowRight size={14} />
+                    </MagneticButton>
+                  </div>
                 </div>
               </div>
             </div>
@@ -841,7 +760,7 @@ function InteractiveProductMovie({ onOpenDemo }) {
   );
 }
 
-// --- CINEMA UPGRADE 2: Interactive Live Domain Morph Simulator (Zero-Clip Mobile Perfect) ---
+// --- Interactive Live Domain Morph Simulator ---
 function DomainBlueprintsSection({ onOpenDemo }) {
   const [selectedDomain, setSelectedDomain] = useState(0);
   const [autoCycle, setAutoCycle] = useState(true);
@@ -855,13 +774,13 @@ function DomainBlueprintsSection({ onOpenDemo }) {
       icon: <Store size={15} />,
       theme: "cyan",
       glow: "rgba(34,211,238,0.16)",
-      desc: "Demonstrated live in our sandbox: catalogs, cart/orders, fulfillment pipelines, reviews, and multi-role oversight.",
-      liveEvent: "LIVE BLUEPRINT: Order #HP-4092 → Manager Approved → Audit Sealed",
+      desc: "Catalogs, cart & checkout, GST & coupon validation, fulfillment pipelines, reviews, and multi-role oversight.",
+      liveEvent: "LIVE BLUEPRINT: Order #HP-4092 → Manager Approved → Audit Logged",
       pipeline: [
         { tier: "TIER 01", role: "Client / Buyer", action: "Browse services, checkout cart & track status" },
         { tier: "TIER 02", role: "Ops Manager", action: "Approve requests, update dispatch & add notes" },
         { tier: "TIER 03", role: "Platform Admin", action: "Manage catalog, coupons, users & revenue KPIs" },
-        { tier: "TIER 04", role: "SuperAdmin", action: "Global role hierarchy & immutable forensic logs" }
+        { tier: "TIER 04", role: "SuperAdmin", action: "Global role hierarchy & centralized audit logs" }
       ]
     },
     {
@@ -906,10 +825,10 @@ function DomainBlueprintsSection({ onOpenDemo }) {
       icon: <Building2 size={15} />,
       theme: "amber",
       glow: "rgba(251,191,36,0.16)",
-      desc: "Ready-made RBAC guardrails, approval chains, analytics, and immutable audit trails for fast enterprise rollout.",
+      desc: "Ready-made RBAC guardrails, approval chains, analytics, and audit trails for fast enterprise rollout.",
       liveEvent: "OPS FLOW: Procurement Ticket → Lead Sign-off → Executive Telemetry",
       pipeline: [
-        { tier: "TIER 01", role: "Team Member", action: "Raise service/IT tickets & monitor SLAs" },
+        { tier: "TIER 01", role: "Team Member", action: "Raise service/IT tickets & monitor status" },
         { tier: "TIER 02", role: "Department Lead", action: "Approve workflows, budgets & escalations" },
         { tier: "TIER 03", role: "Operations Admin", action: "Control accounts, policies & live metrics" },
         { tier: "TIER 04", role: "Root Governance", action: "Enterprise-wide role override & CSV audit" }
@@ -919,9 +838,10 @@ function DomainBlueprintsSection({ onOpenDemo }) {
 
   useEffect(() => {
     if (!autoCycle) return;
-    const timer = setInterval(() => {
-      setSelectedDomain((prev) => (prev + 1) % domains.length);
-    }, 4500);
+    const timer = setInterval(
+      () => setSelectedDomain((prev) => (prev + 1) % domains.length),
+      4500
+    );
     return () => clearInterval(timer);
   }, [autoCycle, domains.length]);
 
@@ -929,11 +849,11 @@ function DomainBlueprintsSection({ onOpenDemo }) {
   const t = ROLE_THEMES[active.theme] || ROLE_THEMES.cyan;
 
   return (
-    <ScrollScene className="py-16 sm:py-24 lg:py-32 relative z-10 border-t border-white/[0.06]">
+    <ScrollScene className="py-16 sm:py-24 lg:py-28 relative z-10 border-t border-white/[0.06]">
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between mb-8 sm:mb-12 gap-5 sm:gap-6">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between mb-8 sm:mb-12 gap-5">
           <div className="min-w-0">
-            <p className="text-[11px] sm:text-xs font-mono font-bold uppercase tracking-[0.22em] sm:tracking-[0.3em] text-cyan-400 mb-3">
+            <p className="text-[11px] sm:text-xs font-mono font-bold uppercase tracking-[0.22em] text-cyan-400 mb-3">
               One Ready RBAC Core • Any Industry
             </p>
             <h2 className="text-[2rem] sm:text-5xl lg:text-6xl font-black tracking-tighter leading-[0.98]">
@@ -944,8 +864,7 @@ function DomainBlueprintsSection({ onOpenDemo }) {
             </h2>
           </div>
 
-          {/* Interactive Swipeable Pill Switcher */}
-          <div className="w-full lg:w-fit flex items-center gap-1 p-1.5 rounded-full bg-[#080B14]/90 border border-white/[0.1] backdrop-blur-xl overflow-x-auto no-scrollbar snap-x snap-mandatory">
+          <div className="w-full lg:w-fit flex items-center gap-1 p-1.5 rounded-full bg-[#080B14] border border-white/[0.1] overflow-x-auto no-scrollbar snap-x snap-mandatory">
             {domains.map((d, idx) => {
               const isCurrent = selectedDomain === idx;
               return (
@@ -964,7 +883,7 @@ function DomainBlueprintsSection({ onOpenDemo }) {
                     <motion.span
                       layoutId="domainMorphPill"
                       transition={{ type: "spring", stiffness: 320, damping: 28 }}
-                      className="absolute inset-0 rounded-full bg-gradient-to-r from-cyan-300 via-white to-fuchsia-300 shadow-[0_0_20px_rgba(34,211,238,0.35)]"
+                      className="absolute inset-0 rounded-full bg-gradient-to-r from-cyan-300 via-white to-fuchsia-300"
                     />
                   )}
                   <span className="relative z-10 flex items-center gap-1.5 whitespace-nowrap">
@@ -976,53 +895,48 @@ function DomainBlueprintsSection({ onOpenDemo }) {
           </div>
         </div>
 
-        {/* Live Animated Domain Architecture Stage */}
         <SpotlightCard
           glowColor={active.glow}
-          className="rounded-[1.75rem] sm:rounded-[2.25rem] border border-white/[0.1] bg-[#080B14]/90 backdrop-blur-3xl p-4 sm:p-8 lg:p-10 shadow-[0_30px_100px_rgba(0,0,0,0.85)]"
+          className="rounded-[1.5rem] sm:rounded-[2.25rem] border border-white/[0.1] bg-[#080B14] md:bg-[#080B14]/90 md:backdrop-blur-2xl p-4 sm:p-8 lg:p-10 shadow-[0_24px_80px_rgba(0,0,0,0.85)]"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-10 items-center w-full min-w-0">
-            {/* Left Domain Pitch (min-w-0 prevents right-edge clipping!) */}
-            <div className="lg:col-span-5 min-w-0 w-full space-y-5 sm:space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-10 items-center">
+            <div className="lg:col-span-5 min-w-0 space-y-5">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={active.id}
-                  initial={{ opacity: 0, y: 14 }}
+                  initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -14 }}
-                  transition={{ duration: 0.35 }}
-                  className="space-y-4 sm:space-y-5 min-w-0"
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.25 }}
+                  className="space-y-4"
                 >
                   <span
-                    className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider sm:tracking-widest border max-w-full ${t.badge}`}
+                    className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider border max-w-full ${t.badge}`}
                   >
                     <span className="shrink-0">{active.icon}</span>
                     <span className="truncate">{active.code}</span>
                   </span>
-
-                  <h3 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.05] break-words">
+                  <h3 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.05]">
                     {active.title}
                   </h3>
-
-                  <p className="text-white/60 text-sm sm:text-base leading-relaxed break-words">
+                  <p className="text-white/60 text-sm sm:text-base leading-relaxed">
                     {active.desc}
                   </p>
-
-                  <div className="p-3.5 rounded-xl bg-black/60 border border-white/[0.08] font-mono text-[11px] text-cyan-300 flex items-start sm:items-center gap-2.5 w-full min-w-0">
+                  <div className="p-3.5 rounded-xl bg-black/60 border border-white/[0.08] font-mono text-[11px] text-cyan-300 flex items-start sm:items-center gap-2.5">
                     <span
                       className={`w-2 h-2 rounded-full animate-pulse shrink-0 mt-1 sm:mt-0 ${t.dot}`}
                     />
-                    <span className="min-w-0 flex-1 break-words leading-relaxed lg:truncate">
+                    <span className="min-w-0 flex-1 break-words">
                       {active.liveEvent}
                     </span>
                   </div>
                 </motion.div>
               </AnimatePresence>
 
-              <div className="pt-1 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 sm:gap-4">
+              <div className="pt-1 flex flex-col sm:flex-row sm:items-center gap-3">
                 <MagneticButton
                   onClick={onOpenDemo}
-                  className="w-full sm:w-fit justify-center px-6 sm:px-7 py-3.5 rounded-full bg-white text-black font-black text-xs uppercase tracking-widest hover:bg-cyan-300 transition-colors inline-flex items-center gap-2"
+                  className="w-full sm:w-fit justify-center px-6 py-3.5 rounded-full bg-white text-black font-black text-xs uppercase tracking-widest hover:bg-cyan-300 transition-colors inline-flex items-center gap-2"
                 >
                   Launch Blueprint Sandbox <ArrowRight size={15} />
                 </MagneticButton>
@@ -1038,36 +952,21 @@ function DomainBlueprintsSection({ onOpenDemo }) {
               </div>
             </div>
 
-            {/* Right Animated 4-Tier Pipeline Morph (min-w-0 prevents clipping!) */}
-            <div className="lg:col-span-7 min-w-0 w-full">
-              <div className="relative p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl bg-black/55 border border-white/[0.08] overflow-hidden w-full min-w-0">
-                {/* Animated Vertical Signal Beam */}
-                <motion.div
-                  animate={{ top: ["0%", "100%"] }}
-                  transition={{
-                    duration: 2.8,
-                    repeat: Infinity,
-                    ease: "linear"
-                  }}
-                  className="hidden sm:block absolute left-9 w-[2px] h-20 bg-gradient-to-b from-transparent via-cyan-400 to-transparent pointer-events-none z-0"
-                />
-
+            <div className="lg:col-span-7 min-w-0">
+              <div className="relative p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl bg-black/55 border border-white/[0.08] overflow-hidden">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={active.id}
-                    initial={{ opacity: 0, x: 14 }}
+                    initial={{ opacity: 0, x: 10 }}
                     animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -14 }}
-                    transition={{ duration: 0.35 }}
-                    className="space-y-3 relative z-10 w-full min-w-0"
+                    exit={{ opacity: 0, x: -10 }}
+                    transition={{ duration: 0.25 }}
+                    className="space-y-3"
                   >
-                    {active.pipeline.map((step, i) => (
-                      <motion.div
+                    {active.pipeline.map((step) => (
+                      <div
                         key={step.tier}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.07 }}
-                        className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors w-full min-w-0"
+                        className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white/[0.03] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                       >
                         <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                           <span
@@ -1076,19 +975,18 @@ function DomainBlueprintsSection({ onOpenDemo }) {
                             {step.tier}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-black text-white break-words">
+                            <p className="text-sm font-black text-white">
                               {step.role}
                             </p>
-                            <p className="text-xs text-white/55 mt-0.5 leading-relaxed break-words">
+                            <p className="text-xs text-white/55 mt-0.5 leading-relaxed">
                               {step.action}
                             </p>
                           </div>
                         </div>
-
-                        <span className="text-[10px] font-mono font-bold text-emerald-400 uppercase tracking-wider shrink-0 pl-1 sm:pl-0">
+                        <span className="text-[10px] font-mono font-bold text-emerald-400 uppercase tracking-wider shrink-0">
                           RBAC GUARDED ✓
                         </span>
-                      </motion.div>
+                      </div>
                     ))}
                   </motion.div>
                 </AnimatePresence>
@@ -1101,101 +999,47 @@ function DomainBlueprintsSection({ onOpenDemo }) {
   );
 }
 
-// --- 6. Live Animated 4-Tier Workflow Handoff Graph (Relay-Style) ---
+// --- Live Animated 4-Tier Workflow Handoff Graph ---
 function LiveWorkflowOrchestrator({ onOpenDemo }) {
   const [activeStep, setActiveStep] = useState(0);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setActiveStep((prev) => (prev + 1) % 4);
-    }, 2200);
+    const timer = setInterval(() => setActiveStep((prev) => (prev + 1) % 4), 2400);
     return () => clearInterval(timer);
   }, []);
 
   const nodes = [
-    {
-      step: "01",
-      role: "CLIENT NODE",
-      action: "Order #HP-4092 Placed",
-      meta: "UPI + GST Validated • 18ms",
-      color: "cyan",
-      icon: <User size={16} />
-    },
-    {
-      step: "02",
-      role: "MANAGER NODE",
-      action: "Workflow Approved",
-      meta: "State/City Guard Passed • 31ms",
-      color: "fuchsia",
-      icon: <Users size={16} />
-    },
-    {
-      step: "03",
-      role: "ADMIN ENGINE",
-      action: "Aggregation Synced",
-      meta: "MongoDB Pipeline (-40% latency)",
-      color: "emerald",
-      icon: <LineChart size={16} />
-    },
-    {
-      step: "04",
-      role: "SUPERADMIN VAULT",
-      action: "Audit Trail Sealed",
-      meta: "JWT + Immutable Log • 12ms",
-      color: "rose",
-      icon: <Key size={16} />
-    }
+    { step: "01", role: "CLIENT NODE", action: "Order #HP-4092 Placed", meta: "Coupon + GST Validated • 18ms", color: "cyan", icon: <User size={16} /> },
+    { step: "02", role: "MANAGER NODE", action: "Workflow Approved", meta: "State/City Guard Passed • 31ms", color: "fuchsia", icon: <Users size={16} /> },
+    { step: "03", role: "ADMIN ENGINE", action: "Aggregation Synced", meta: "MongoDB Pipeline (~40% faster)", color: "emerald", icon: <LineChart size={16} /> },
+    { step: "04", role: "SUPERADMIN VAULT", action: "Audit Trail Logged", meta: "JWT + Centralized Log • 12ms", color: "rose", icon: <Key size={16} /> }
   ];
 
   const liveEvents = [
-    {
-      time: "09:14:02",
-      tag: "order.created",
-      detail: "Client checkout #HP-4092 verified",
-      ms: "18 ms"
-    },
-    {
-      time: "09:14:03",
-      tag: "rbac.guard",
-      detail: "Manager role token authenticated",
-      ms: "11 ms"
-    },
-    {
-      time: "09:14:04",
-      tag: "gemini.nlp",
-      detail: "ServiceBot answered SLA query (0 errors)",
-      ms: "42 ms"
-    },
-    {
-      time: "09:14:05",
-      tag: "audit.sealed",
-      detail: "SuperAdmin immutable entry committed",
-      ms: "12 ms"
-    }
+    { time: "09:14:02", tag: "order.created", detail: "Client checkout #HP-4092 verified", ms: "18 ms" },
+    { time: "09:14:03", tag: "rbac.guard", detail: "Manager role token authenticated", ms: "11 ms" },
+    { time: "09:14:04", tag: "gemini.api", detail: "ServiceBot answered query (fallback ready)", ms: "42 ms" },
+    { time: "09:14:05", tag: "audit.logged", detail: "SuperAdmin audit entry committed", ms: "12 ms" }
   ];
 
   return (
-    <ScrollScene className="py-16 sm:py-24 lg:py-32 relative z-10">
+    <ScrollScene className="py-16 sm:py-24 lg:py-28 relative z-10">
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-12 items-center">
-          {/* Left Narrative */}
-          <div className="lg:col-span-5 min-w-0 space-y-5 sm:space-y-6">
-            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 text-[10px] font-mono font-bold uppercase tracking-[0.22em] sm:tracking-[0.25em]">
+          <div className="lg:col-span-5 min-w-0 space-y-5">
+            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 text-[10px] font-mono font-bold uppercase tracking-[0.22em]">
               <Radio size={12} className="animate-pulse shrink-0" /> Automated Handoffs
             </div>
-
             <h2 className="text-[2rem] sm:text-5xl lg:text-6xl font-black tracking-tighter leading-[0.96]">
               THE HANDOFFS <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-emerald-400">
                 RUN THEMSELVES.
               </span>
             </h2>
-
             <p className="text-white/55 text-sm sm:text-lg leading-relaxed">
-              Every order, approval, notification, and audit event flows seamlessly across 4 isolated tiers—with zero manual glue code and zero data bleed.
+              Every order, approval, notification, and audit event flows cleanly across 4 isolated tiers—with strict role guards and zero data bleed.
             </p>
-
-            <div className="flex flex-wrap gap-3 pt-1">
+            <div className="pt-1">
               <MagneticButton
                 onClick={onOpenDemo}
                 className="w-full sm:w-fit justify-center px-7 py-3.5 rounded-full bg-white text-black font-black text-xs uppercase tracking-widest hover:bg-cyan-300 transition-colors inline-flex items-center gap-2"
@@ -1205,14 +1049,12 @@ function LiveWorkflowOrchestrator({ onOpenDemo }) {
             </div>
           </div>
 
-          {/* Right Live Node Graph + Stream */}
-          <div className="lg:col-span-7 min-w-0 w-full">
+          <div className="lg:col-span-7 min-w-0">
             <SpotlightCard
               glowColor="rgba(34,211,238,0.14)"
-              className="bg-[#070A14]/90 backdrop-blur-3xl rounded-[1.75rem] sm:rounded-[2rem] border border-white/[0.1] p-4 sm:p-8 shadow-[0_30px_100px_rgba(0,0,0,0.9)]"
+              className="bg-[#070A14] md:bg-[#070A14]/90 md:backdrop-blur-2xl rounded-[1.5rem] sm:rounded-[2rem] border border-white/[0.1] p-4 sm:p-8 shadow-[0_24px_80px_rgba(0,0,0,0.85)]"
             >
-              {/* Top Bar */}
-              <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-4 mb-5 sm:mb-6">
+              <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-4 mb-5">
                 <div className="flex items-center gap-2 text-[11px] sm:text-xs font-mono text-white/70 min-w-0">
                   <GitBranch size={14} className="text-cyan-400 shrink-0" />
                   <span className="truncate">hp_orchestrator / 4-tier-pipeline</span>
@@ -1222,30 +1064,21 @@ function LiveWorkflowOrchestrator({ onOpenDemo }) {
                 </span>
               </div>
 
-              {/* Animated Node Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 relative mb-5 sm:mb-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-5">
                 {nodes.map((node, idx) => {
                   const isCurrent = activeStep === idx;
                   const t = ROLE_THEMES[node.color];
                   return (
-                    <motion.div
+                    <div
                       key={node.step}
-                      animate={{
-                        scale: isCurrent ? 1.015 : 1,
-                        borderColor: isCurrent
-                          ? "rgba(34,211,238,0.55)"
-                          : "rgba(255,255,255,0.08)"
-                      }}
-                      transition={{ duration: 0.35 }}
-                      className={`p-4 rounded-2xl border relative overflow-hidden transition-colors min-w-0 ${
-                        isCurrent ? "bg-white/[0.06]" : "bg-black/40"
+                      className={`p-4 rounded-2xl border relative overflow-hidden transition-colors ${
+                        isCurrent
+                          ? "bg-white/[0.06] border-cyan-400/50"
+                          : "bg-black/40 border-white/[0.08]"
                       }`}
                     >
                       {isCurrent && (
-                        <motion.div
-                          layoutId="workflowPulseBar"
-                          className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-cyan-400 via-white to-fuchsia-400"
-                        />
+                        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-cyan-400 via-white to-fuchsia-400" />
                       )}
                       <div className="flex items-center justify-between gap-2 mb-2.5">
                         <span
@@ -1253,27 +1086,26 @@ function LiveWorkflowOrchestrator({ onOpenDemo }) {
                         >
                           {node.icon} {node.role}
                         </span>
-                        <span className="text-[10px] font-mono text-white/30 shrink-0">
+                        <span className="text-[10px] font-mono text-white/30">
                           {node.step}
                         </span>
                       </div>
-                      <p className="text-sm font-black text-white tracking-tight break-words">
+                      <p className="text-sm font-black text-white">
                         {node.action}
                       </p>
-                      <p className="text-[11px] font-mono text-white/45 mt-1 break-words">
+                      <p className="text-[11px] font-mono text-white/45 mt-1">
                         {node.meta}
                       </p>
-                    </motion.div>
+                    </div>
                   );
                 })}
               </div>
 
-              {/* Live Latency Stream */}
-              <div className="bg-black/60 rounded-2xl border border-white/[0.07] p-3 sm:p-4 space-y-1.5 sm:space-y-2 font-mono text-[10px] sm:text-[11px]">
+              <div className="bg-black/60 rounded-2xl border border-white/[0.07] p-3 sm:p-4 space-y-1.5 font-mono text-[10px] sm:text-[11px]">
                 {liveEvents.map((ev, i) => (
                   <div
                     key={i}
-                    className={`flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-lg transition-colors min-w-0 ${
+                    className={`flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-lg transition-colors ${
                       activeStep === i
                         ? "bg-cyan-500/10 text-white"
                         : "text-white/45"
@@ -1302,7 +1134,7 @@ function LiveWorkflowOrchestrator({ onOpenDemo }) {
   );
 }
 
-// --- 7. Live Telemetry & Circular Gauge Section ---
+// --- Live Telemetry & Circular Gauge Section ---
 function LiveTelemetrySection() {
   const hourlyBars = [
     { hr: "09:00", val: 58 },
@@ -1316,14 +1148,14 @@ function LiveTelemetrySection() {
 
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
-  const progressOffset = circumference - (99.9 / 100) * circumference;
+  const progressOffset = circumference - (98 / 100) * circumference;
 
   return (
-    <ScrollScene className="py-16 sm:py-24 lg:py-32 relative z-10 border-t border-white/[0.06] bg-white/[0.01]">
+    <ScrollScene className="py-16 sm:py-24 lg:py-28 relative z-10 border-t border-white/[0.06] bg-white/[0.01]">
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-14 gap-4 sm:gap-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-14 gap-4">
           <div className="min-w-0">
-            <p className="text-[11px] sm:text-xs font-mono font-bold uppercase tracking-[0.22em] sm:tracking-[0.28em] text-emerald-400 mb-3">
+            <p className="text-[11px] sm:text-xs font-mono font-bold uppercase tracking-[0.22em] text-emerald-400 mb-3">
               Production Telemetry
             </p>
             <h2 className="text-[2rem] sm:text-5xl lg:text-6xl font-black tracking-tighter leading-[0.98]">
@@ -1334,27 +1166,26 @@ function LiveTelemetrySection() {
             </h2>
           </div>
           <p className="text-white/45 text-sm max-w-md font-medium leading-relaxed">
-            Real-time MongoDB aggregation pipelines and resilient Gemini NLP fallbacks keep enterprise operations fast and predictable under load.
+            MongoDB aggregation pipelines and Google Gemini API fallbacks keep admin analytics fast and support responses consistent under load.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
-          {/* Hourly Activity Bar Chart */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <SpotlightCard
             glowColor="rgba(52,211,153,0.12)"
-            className="lg:col-span-8 bg-[#070A14]/90 border border-white/[0.09] rounded-[1.75rem] sm:rounded-[2rem] p-5 sm:p-8 flex flex-col justify-between"
+            className="lg:col-span-8 bg-[#070A14] border border-white/[0.09] rounded-[1.5rem] sm:rounded-[2rem] p-5 sm:p-8 flex flex-col justify-between"
           >
-            <div className="flex flex-wrap items-start sm:items-center justify-between gap-3 mb-6 sm:mb-8">
-              <div className="min-w-0">
+            <div className="flex flex-wrap items-start sm:items-center justify-between gap-3 mb-6">
+              <div>
                 <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-white/40">
-                  API Throughput • Live Cluster
+                  API Throughput • Cluster View
                 </p>
                 <h3 className="text-lg sm:text-xl font-black text-white mt-1">
                   Automated Workflow Resolution
                 </h3>
               </div>
               <span className="px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/25 text-cyan-300 text-[10px] font-mono font-bold shrink-0">
-                -40% QUERY LATENCY
+                ~40% FASTER QUERIES
               </span>
             </div>
 
@@ -1362,19 +1193,15 @@ function LiveTelemetrySection() {
               {hourlyBars.map((b, i) => (
                 <div
                   key={b.hr}
-                  className="flex flex-col items-center gap-2 sm:gap-3 h-full justify-end min-w-0"
+                  className="flex flex-col items-center gap-2 h-full justify-end min-w-0"
                 >
                   <div className="w-full bg-white/[0.04] rounded-lg sm:rounded-xl h-full flex items-end overflow-hidden border border-white/[0.06] p-0.5 sm:p-1">
                     <motion.div
                       initial={{ height: 0 }}
                       whileInView={{ height: `${b.val}%` }}
                       viewport={{ once: true }}
-                      transition={{
-                        duration: 0.9,
-                        delay: i * 0.08,
-                        ease: "easeOut"
-                      }}
-                      className="w-full rounded-md sm:rounded-lg bg-gradient-to-t from-cyan-500/40 via-cyan-400/80 to-emerald-300 shadow-[0_0_20px_rgba(34,211,238,0.25)]"
+                      transition={{ duration: 0.7, delay: i * 0.05, ease: "easeOut" }}
+                      className="w-full rounded-md sm:rounded-lg bg-gradient-to-t from-cyan-500/40 via-cyan-400/80 to-emerald-300"
                     />
                   </div>
                   <span className="text-[9px] sm:text-[10px] font-mono text-white/45 truncate">
@@ -1385,10 +1212,9 @@ function LiveTelemetrySection() {
             </div>
           </SpotlightCard>
 
-          {/* Glowing Circular Uptime Ring */}
           <SpotlightCard
             glowColor="rgba(34,211,238,0.16)"
-            className="lg:col-span-4 bg-[#070A14]/90 border border-white/[0.09] rounded-[1.75rem] sm:rounded-[2rem] p-6 sm:p-8 flex flex-col items-center justify-center text-center"
+            className="lg:col-span-4 bg-[#070A14] border border-white/[0.09] rounded-[1.5rem] sm:rounded-[2rem] p-6 sm:p-8 flex flex-col items-center justify-center text-center"
           >
             <div className="relative w-32 h-32 sm:w-36 sm:h-36 flex items-center justify-center mb-5 mx-auto">
               <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120">
@@ -1412,7 +1238,7 @@ function LiveTelemetrySection() {
                   initial={{ strokeDashoffset: circumference }}
                   whileInView={{ strokeDashoffset: progressOffset }}
                   viewport={{ once: true }}
-                  transition={{ duration: 1.5, ease: "easeOut" }}
+                  transition={{ duration: 1.1, ease: "easeOut" }}
                 />
                 <defs>
                   <linearGradient id="uptimeGrad" x1="0" y1="0" x2="1" y2="1">
@@ -1423,19 +1249,19 @@ function LiveTelemetrySection() {
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-2xl sm:text-3xl font-black text-white tracking-tighter">
-                  99.9%
+                  24/7
                 </span>
                 <span className="text-[9px] font-mono uppercase tracking-widest text-emerald-400">
-                  Uptime SLA
+                  Resilient Core
                 </span>
               </div>
             </div>
 
             <h3 className="text-lg font-black text-white">
-              Zero-Downtime Architecture
+              Fallback-Backed Support
             </h3>
             <p className="text-xs text-white/45 mt-2 leading-relaxed max-w-xs mx-auto">
-              Local RegEx fallback keeps AI support online even during external API rate limits.
+              Local RegEx fallback keeps AI support responding smoothly even during external API rate limits.
             </p>
           </SpotlightCard>
         </div>
@@ -1448,6 +1274,7 @@ export default function Home() {
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
+  const isDesktop = useIsDesktop();
   const navigate = useNavigate();
 
   const { scrollYProgress } = useScroll();
@@ -1458,10 +1285,14 @@ export default function Home() {
   });
 
   const scrollToExpertise = () => {
-    const section = document.getElementById("expertise-section");
-    if (section) {
-      section.scrollIntoView({ behavior: "smooth" });
-    }
+    document
+      .getElementById("expertise-section")
+      ?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  const handleSignIn = () => {
+    setDemoOpen(false);
+    navigate("/login");
   };
 
   const handleDemoSelect = (role) => {
@@ -1469,45 +1300,296 @@ export default function Home() {
     navigate("/login", { state: { autoLoginRole: role } });
   };
 
+  const heroSlides = [
+    {
+      id: "rbac",
+      badgeIcon: (
+        <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse shadow-[0_0_12px_#22d3ee] shrink-0" />
+      ),
+      badgeText: "Ready RBAC Platforms • Live Blueprint",
+      badgeClass: "border-cyan-500/30 text-cyan-300 bg-cyan-950/55",
+      titleTop: "READY RBAC",
+      titleBottom: "PLATFORMS.",
+      titleGrad: "from-cyan-300 via-white to-fuchsia-400",
+      desc: "Multi-role web platforms engineered for marketplaces, campuses, clinics, and enterprises—with full JWT security and an isolated live sandbox.",
+      primaryHover: "hover:bg-cyan-300 hover:shadow-[0_0_40px_rgba(34,211,238,0.4)]",
+      secondaryClass: "bg-cyan-500/12 hover:bg-cyan-400/20 border-cyan-400/40 text-cyan-200",
+      bgGlow: "from-cyan-900/20"
+    },
+    {
+      id: "gemini",
+      badgeIcon: <Cpu size={14} />,
+      badgeText: "Architecture Pillar 02",
+      badgeClass: "border-fuchsia-500/30 text-fuchsia-300 bg-fuchsia-950/55",
+      titleTop: "GEMINI API",
+      titleBottom: "INTEGRATED.",
+      titleGrad: "from-fuchsia-400 via-pink-200 to-amber-300",
+      desc: "Automated customer & role support powered by Google Gemini API with a local RegEx fallback layer so responses stay online during rate limits.",
+      primaryHover: "hover:bg-fuchsia-300 hover:shadow-[0_0_40px_rgba(217,70,239,0.4)]",
+      secondaryClass: "bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border-fuchsia-400/45 text-fuchsia-200",
+      bgGlow: "from-fuchsia-900/20"
+    },
+    {
+      id: "sandbox",
+      badgeIcon: <Layers size={14} />,
+      badgeText: "Architecture Pillar 03",
+      badgeClass: "border-indigo-400/30 text-indigo-300 bg-indigo-950/55",
+      titleTop: "ISOLATED",
+      titleBottom: "SANDBOX.",
+      titleGrad: "from-indigo-300 via-purple-300 to-cyan-300",
+      desc: "Zero leakage between interactive demos and real production data. Role-based isolation firewalls keep every workspace strictly separated.",
+      primaryHover: "hover:bg-indigo-200 hover:shadow-[0_0_40px_rgba(129,140,248,0.4)]",
+      secondaryClass: "bg-indigo-500/15 hover:bg-indigo-500/25 border-indigo-400/45 text-indigo-200",
+      bgGlow: "from-indigo-900/25"
+    },
+    {
+      id: "telemetry",
+      badgeIcon: <Activity size={14} />,
+      badgeText: "Architecture Pillar 04",
+      badgeClass: "border-rose-500/30 text-rose-300 bg-rose-950/55",
+      titleTop: "IMMUTABLE",
+      titleBottom: "TELEMETRY.",
+      titleGrad: "from-rose-400 via-orange-300 to-amber-200",
+      desc: "Track every privileged action, role switch, and order state mutation in real time with MongoDB aggregation analytics.",
+      primaryHover: "hover:bg-rose-300 hover:shadow-[0_0_40px_rgba(244,63,94,0.4)]",
+      secondaryClass: "bg-rose-500/15 hover:bg-rose-500/25 border-rose-400/45 text-rose-200",
+      bgGlow: "from-rose-900/20"
+    }
+  ];
+
+  const renderHeroVisual = (id) => {
+    if (!isDesktop) return null;
+
+    if (id === "rbac") {
+      return (
+        <Tilt3DStage className="hidden md:flex w-full md:w-[44%] justify-center items-center z-10">
+          <motion.div
+            variants={floatAnim}
+            animate="animate"
+            className="relative w-full max-w-[430px] aspect-square"
+          >
+            <div className="absolute inset-0 bg-[#0A0F1D]/85 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-[0_30px_90px_rgba(34,211,238,0.16)] flex flex-col p-6 overflow-hidden">
+              <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-cyan-400 via-white to-fuchsia-500" />
+              <div className="flex justify-between items-center border-b border-white/10 pb-4 mb-5">
+                <div className="flex gap-2">
+                  <span className="w-3 h-3 rounded-full bg-rose-500/80" />
+                  <span className="w-3 h-3 rounded-full bg-amber-400/80" />
+                  <span className="w-3 h-3 rounded-full bg-emerald-400/80" />
+                </div>
+                <span className="text-[11px] font-mono text-cyan-300 font-bold bg-cyan-500/10 border border-cyan-500/20 px-3 py-1 rounded-full">
+                  RBAC_CLUSTER :: LIVE
+                </span>
+              </div>
+              <div className="flex-1 flex flex-col gap-5 justify-center">
+                {[
+                  { label: "Super Admin Override", pct: "96%", grad: "from-cyan-500/50 to-cyan-300" },
+                  { label: "Admin Metrics Pipeline", pct: "84%", grad: "from-fuchsia-500/50 to-fuchsia-300" },
+                  { label: "Manager Approval Sync", pct: "72%", grad: "from-blue-500/50 to-indigo-300" },
+                  { label: "Commerce Blueprint Flow", pct: "91%", grad: "from-emerald-500/50 to-teal-300" }
+                ].map((bar, idx) => (
+                  <div key={idx}>
+                    <div className="flex justify-between text-[11px] font-mono text-white/60 mb-1.5">
+                      <span>{bar.label}</span>
+                      <span className="text-white font-bold">{bar.pct}</span>
+                    </div>
+                    <div className="w-full h-2.5 bg-white/[0.05] rounded-full overflow-hidden">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        whileInView={{ width: bar.pct }}
+                        transition={{ duration: 1.1, delay: 0.2 + idx * 0.1 }}
+                        className={`h-full rounded-full bg-gradient-to-r ${bar.grad}`}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 pt-4 border-t border-white/10 flex justify-between text-[11px] font-mono text-white/45">
+                <span>LATENCY: 18ms</span>
+                <span className="text-emerald-400">JWT_VERIFIED</span>
+              </div>
+            </div>
+
+            <motion.div
+              variants={floatReverse}
+              animate="animate"
+              className="absolute -bottom-6 -left-10 bg-[#05070E]/90 backdrop-blur-xl border border-cyan-400/30 px-5 py-4 rounded-2xl flex items-center gap-4 shadow-[0_20px_50px_rgba(0,0,0,0.8)]"
+            >
+              <div className="w-11 h-11 rounded-xl bg-cyan-500/15 flex items-center justify-center border border-cyan-400/30">
+                <Activity className="text-cyan-300 animate-pulse" size={22} />
+              </div>
+              <div>
+                <div className="text-[10px] text-white/45 uppercase tracking-widest font-bold">
+                  4-Tier Isolation
+                </div>
+                <div className="text-xl font-black text-white">100% Active</div>
+              </div>
+            </motion.div>
+          </motion.div>
+        </Tilt3DStage>
+      );
+    }
+
+    if (id === "gemini") {
+      return (
+        <Tilt3DStage className="hidden md:flex w-full md:w-[44%] justify-center items-center z-10">
+          <motion.div
+            variants={floatAnim}
+            animate="animate"
+            className="w-full max-w-[460px] bg-[#080A12]/90 backdrop-blur-2xl rounded-[1.75rem] border border-fuchsia-500/25 shadow-[0_30px_100px_rgba(217,70,239,0.18)] overflow-hidden"
+          >
+            <div className="bg-white/[0.04] px-5 py-3.5 flex items-center justify-between border-b border-white/10">
+              <div className="flex items-center gap-2.5">
+                <Terminal size={16} className="text-fuchsia-400" />
+                <span className="text-xs font-mono text-white/60">
+                  gemini_support_router.js
+                </span>
+              </div>
+              <span className="flex items-center gap-1.5 text-[10px] font-mono text-emerald-400">
+                <Sparkles size={12} /> FALLBACK READY
+              </span>
+            </div>
+            <div className="p-6 font-mono text-xs sm:text-sm leading-relaxed text-white/75 space-y-2.5">
+              <p className="text-emerald-400">{">"} Initializing Gemini API ServiceBot...</p>
+              <p className="text-white/50">{">"} Authenticating role context [CLIENT_NODE]</p>
+              <p className="text-cyan-300">{">"} Pipeline status: 200 OK (Fallback Armed)</p>
+              <div className="mt-3 p-4 rounded-xl bg-black/60 border border-fuchsia-500/20 text-fuchsia-200">
+                {"{"}
+                <br />
+                &nbsp;&nbsp;"intent": "track_order_status",
+                <br />
+                &nbsp;&nbsp;"engine": "google-gemini-api",
+                <br />
+                &nbsp;&nbsp;"fallback": "local-regex-engine",
+                <br />
+                &nbsp;&nbsp;"confidence": 0.99
+                <br />
+                {"}"}
+              </div>
+            </div>
+          </motion.div>
+        </Tilt3DStage>
+      );
+    }
+
+    if (id === "sandbox") {
+      return (
+        <Tilt3DStage className="hidden md:flex w-full md:w-[44%] justify-center items-center z-10">
+          <div className="relative w-[340px] h-[340px] flex items-center justify-center">
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 22, repeat: Infinity, ease: "linear" }}
+              className="absolute inset-0 rounded-full border border-dashed border-indigo-400/50"
+            />
+            <motion.div
+              animate={{ rotate: -360 }}
+              transition={{ duration: 16, repeat: Infinity, ease: "linear" }}
+              className="absolute inset-6 rounded-full border-2 border-purple-500/40 shadow-[0_0_45px_rgba(129,140,248,0.25)]"
+            />
+            <div className="w-28 h-28 bg-indigo-500/20 rounded-full flex items-center justify-center border border-indigo-300/60 shadow-[0_0_60px_rgba(129,140,248,0.5)]">
+              <Database size={36} className="text-white" />
+            </div>
+            <motion.div
+              variants={floatAnim}
+              animate="animate"
+              className="absolute -top-2 right-0 bg-[#070A14]/90 border border-emerald-400/30 px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2"
+            >
+              <Lock className="text-emerald-400" size={15} />
+              <span className="text-[11px] font-mono font-bold uppercase text-emerald-300">
+                Bcrypt + JWT Sealed
+              </span>
+            </motion.div>
+            <motion.div
+              variants={floatReverse}
+              animate="animate"
+              className="absolute -bottom-2 left-0 bg-[#070A14]/90 border border-indigo-400/30 px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2"
+            >
+              <ShieldCheck className="text-indigo-300" size={15} />
+              <span className="text-[11px] font-mono font-bold uppercase text-indigo-200">
+                Zero Prod Bleed
+              </span>
+            </motion.div>
+          </div>
+        </Tilt3DStage>
+      );
+    }
+
+    return (
+      <Tilt3DStage className="hidden md:flex w-full md:w-[44%] justify-center items-center z-10">
+        <motion.div
+          variants={floatAnim}
+          animate="animate"
+          className="w-full max-w-[440px] bg-[#0A0B12]/90 backdrop-blur-2xl rounded-[1.75rem] border border-rose-500/25 shadow-[0_30px_90px_rgba(244,63,94,0.16)] p-6 space-y-3"
+        >
+          <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-2">
+            <span className="text-xs font-mono font-bold text-rose-300">
+              LIVE_AUDIT_STREAM
+            </span>
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
+          </div>
+          {[
+            { tag: "SUPERADMIN", msg: "Policy override verified", time: "0.2s ago" },
+            { tag: "ADMIN", msg: "User role elevated securely", time: "1.4s ago" },
+            { tag: "MANAGER", msg: "Order #4092 approved", time: "3.1s ago" },
+            { tag: "AGGREGATOR", msg: "Dashboard query (~40% faster)", time: "5.0s ago" }
+          ].map((log, i) => (
+            <div
+              key={i}
+              className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] font-mono text-xs"
+            >
+              <div>
+                <span className="text-rose-400 font-bold mr-2">[{log.tag}]</span>
+                <span className="text-white/75">{log.msg}</span>
+              </div>
+              <span className="text-white/35 text-[10px]">{log.time}</span>
+            </div>
+          ))}
+        </motion.div>
+      </Tilt3DStage>
+    );
+  };
+
   return (
     <div className="min-h-screen bg-[#030308] font-sans overflow-x-clip text-white selection:bg-cyan-500/40 selection:text-cyan-100 relative">
-      {/* Top Scroll Progress Beam */}
       <motion.div
         style={{ scaleX: topProgress }}
-        className="fixed top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-cyan-400 via-white to-fuchsia-500 origin-left z-[60] pointer-events-none shadow-[0_0_15px_rgba(34,211,238,0.65)]"
+        className="fixed top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-cyan-400 via-white to-fuchsia-500 origin-left z-[60] pointer-events-none"
       />
 
-      {/* Deep Ambient Gradient Orbs + Luxury Grid */}
+      {/* Ambient Background (Static Lightweight Glow on Mobile, Animated Orbs on Desktop) */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#030308]">
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff06_1px,transparent_1px),linear-gradient(to_bottom,#ffffff06_1px,transparent_1px)] bg-[size:3.5rem_3.5rem] sm:bg-[size:4.5rem_4.5rem] [mask-image:radial-gradient(ellipse_75%_60%_at_50%_20%,#000_65%,transparent_100%)]" />
-        <motion.div
-          animate={{ rotate: 360, scale: [1, 1.15, 1] }}
-          transition={{ duration: 42, repeat: Infinity, ease: "linear" }}
-          className="absolute top-[-25%] left-[-25%] w-[85vw] h-[85vw] md:w-[68vw] md:h-[68vw] bg-fuchsia-600/12 rounded-full blur-[130px] md:blur-[160px] mix-blend-screen"
-        />
-        <motion.div
-          animate={{ rotate: -360, scale: [1, 1.25, 1] }}
-          transition={{ duration: 52, repeat: Infinity, ease: "linear" }}
-          className="absolute bottom-[-30%] right-[-25%] w-[90vw] h-[90vw] md:w-[75vw] md:h-[75vw] bg-cyan-600/12 rounded-full blur-[140px] md:blur-[180px] mix-blend-screen"
-        />
+        <div className="md:hidden absolute inset-0 bg-[radial-gradient(circle_at_15%_12%,rgba(217,70,239,0.14),transparent_48%),radial-gradient(circle_at_88%_78%,rgba(34,211,238,0.14),transparent_52%)]" />
+        {isDesktop && (
+          <>
+            <motion.div
+              animate={{ rotate: 360, scale: [1, 1.12, 1] }}
+              transition={{ duration: 42, repeat: Infinity, ease: "linear" }}
+              className="absolute top-[-25%] left-[-25%] w-[68vw] h-[68vw] bg-fuchsia-600/12 rounded-full blur-[160px] mix-blend-screen"
+            />
+            <motion.div
+              animate={{ rotate: -360, scale: [1, 1.2, 1] }}
+              transition={{ duration: 52, repeat: Infinity, ease: "linear" }}
+              className="absolute bottom-[-30%] right-[-25%] w-[75vw] h-[75vw] bg-cyan-600/12 rounded-full blur-[180px] mix-blend-screen"
+            />
+          </>
+        )}
       </div>
 
-      {/* Live Interactive Canvas & Cursor Effects */}
-      <LiveConstellationCanvas />
-      <LuxuryCursorLayer />
+      <LiveConstellationCanvas enabled={isDesktop} />
+      <LuxuryCursorLayer enabled={isDesktop} />
 
-      {/* Ultra-Minimal Floating Glass Pill Navbar (Sleek iOS Dynamic-Island Feel on Mobile) */}
-      <nav className="fixed w-full z-50 top-3 sm:top-5 px-3 sm:px-4 flex justify-center transition-all duration-500">
-        <div className="w-full max-w-5xl bg-[#090B14]/75 backdrop-blur-3xl border border-white/[0.1] rounded-full px-3.5 sm:px-6 py-2 sm:py-3 flex justify-between items-center shadow-[0_20px_50px_-12px_rgba(0,0,0,0.9)]">
+      {/* Floating Glass Pill Navbar (Both Sign In & Sandbox Always Visible on Mobile + PC) */}
+      <nav className="fixed w-full z-50 top-3 sm:top-5 px-3 sm:px-4 flex justify-center">
+        <div className="w-full max-w-5xl bg-[#090B14]/95 md:bg-[#090B14]/75 backdrop-blur-md md:backdrop-blur-2xl border border-white/[0.1] rounded-full px-3 sm:px-6 py-2 sm:py-2.5 flex justify-between items-center gap-2 shadow-[0_16px_45px_-12px_rgba(0,0,0,0.9)]">
           <div
-            className="flex items-center gap-2.5 sm:gap-3 cursor-pointer group shrink-0"
+            className="flex items-center gap-2 sm:gap-3 cursor-pointer group shrink-0"
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           >
-            <div className="relative w-8 h-8 sm:w-10 sm:h-10 bg-white text-black flex items-center justify-center rounded-full overflow-hidden group-hover:scale-95 transition-transform duration-500 shadow-[0_0_20px_rgba(34,211,238,0.25)]">
+            <div className="relative w-8 h-8 sm:w-9 sm:h-9 bg-white text-black flex items-center justify-center rounded-full overflow-hidden group-hover:scale-95 transition-transform duration-300 shadow-[0_0_18px_rgba(34,211,238,0.22)]">
               <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 relative z-10" />
-              <div className="absolute inset-0 bg-gradient-to-r from-cyan-300 to-fuchsia-400 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+              <div className="absolute inset-0 bg-gradient-to-r from-cyan-300 to-fuchsia-400 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
             </div>
-            <span className="font-black text-lg sm:text-xl tracking-tighter text-white">
+            <span className="font-black text-base sm:text-xl tracking-tighter text-white">
               H&P<span className="text-cyan-400">.</span>
               <span className="hidden sm:inline text-white/40 font-semibold text-sm tracking-widest ml-1">
                 SOLUTIONS
@@ -1515,42 +1597,42 @@ export default function Home() {
             </span>
           </div>
 
-          <div className="flex items-center gap-4 sm:gap-6">
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
+              type="button"
               onClick={scrollToExpertise}
-              className="hidden md:block text-xs font-bold uppercase tracking-widest text-white/50 hover:text-cyan-300 transition-colors"
+              className="hidden lg:block px-3 py-2 text-xs font-bold uppercase tracking-widest text-white/55 hover:text-cyan-300 transition-colors"
             >
               Architecture
             </button>
-            <Link
-              to="/login"
-              className="hidden sm:block text-xs font-bold uppercase tracking-widest text-white/50 hover:text-white transition-colors"
-            >
-              Client Login
-            </Link>
+
             <MagneticButton
               onClick={() => setDemoOpen(true)}
-              className="relative overflow-hidden bg-white text-black px-4 sm:px-6 py-2 sm:py-2.5 rounded-full font-black text-[11px] sm:text-xs uppercase tracking-wider sm:tracking-widest transition-shadow hover:shadow-[0_0_30px_rgba(34,211,238,0.45)] group shrink-0"
+              className="px-3 sm:px-4 py-2 rounded-full bg-cyan-500/12 hover:bg-cyan-400/20 border border-cyan-400/35 text-cyan-200 hover:text-white font-bold text-[10px] sm:text-xs uppercase tracking-wider sm:tracking-widest transition-colors shrink-0 inline-flex items-center gap-1.5"
             >
-              <span className="relative z-10 flex items-center gap-1.5 sm:gap-2">
-                <Globe
-                  size={13}
-                  className="group-hover:rotate-180 transition-transform duration-700"
-                />
-                Live Sandbox
-              </span>
-              <div className="absolute inset-0 bg-gradient-to-r from-cyan-300 via-white to-fuchsia-300 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+              <Globe size={13} className="shrink-0 text-cyan-300" />
+              <span className="sm:hidden">Sandbox</span>
+              <span className="hidden sm:inline">Live Sandbox</span>
             </MagneticButton>
+
+            <Link
+              to="/login"
+              className="px-3.5 sm:px-5 py-2 rounded-full bg-white text-black hover:bg-cyan-300 font-black text-[10px] sm:text-xs uppercase tracking-wider sm:tracking-widest transition-colors shadow-[0_0_20px_rgba(255,255,255,0.18)] shrink-0 inline-flex items-center gap-1.5"
+            >
+              <LogIn size={13} className="shrink-0" />
+              <span>Sign In</span>
+            </Link>
           </div>
         </div>
       </nav>
 
-      {/* Cinematic 4-Slide Full-Screen Hero */}
+      {/* 4-Slide Full-Screen Hero */}
       <div className="relative z-10 w-full">
         <Swiper
           modules={[Autoplay, EffectFade, Pagination, Parallax]}
           effect="fade"
-          parallax={true}
+          parallax={isDesktop}
+          touchStartPreventDefault={false}
           fadeEffect={{ crossFade: true }}
           autoplay={{ delay: 7500, disableOnInteraction: false }}
           pagination={{
@@ -1560,506 +1642,77 @@ export default function Home() {
           }}
           className="min-h-[100svh] md:h-screen md:min-h-[700px] w-full custom-swiper"
         >
-          {/* SLIDE 1: Ready RBAC Platforms & Live Commerce Blueprint */}
-          <SwiperSlide>
-            <div className="relative w-full min-h-[100svh] md:h-full flex flex-col md:flex-row items-center justify-center md:justify-between px-4 sm:px-6 lg:px-20 pt-24 pb-16 md:pt-20 md:pb-0 overflow-hidden">
-              <div className="absolute right-0 top-1/2 -translate-y-1/2 w-[50vw] h-[100vh] bg-gradient-to-l from-cyan-900/20 to-transparent blur-3xl pointer-events-none" />
+          {heroSlides.map((slide) => (
+            <SwiperSlide key={slide.id}>
+              <div className="relative w-full min-h-[100svh] md:h-full flex flex-col md:flex-row items-center justify-center md:justify-between px-4 sm:px-6 lg:px-20 pt-24 pb-16 md:pt-20 md:pb-0 overflow-hidden">
+                <div
+                  className={`hidden md:block absolute right-0 top-1/2 -translate-y-1/2 w-[50vw] h-[100vh] bg-gradient-to-l ${slide.bgGlow} to-transparent blur-3xl pointer-events-none`}
+                />
 
-              <motion.div
-                initial="hidden"
-                whileInView="show"
-                variants={staggerContainer}
-                className="w-full md:w-[54%] z-10 min-w-0"
-              >
-                <div className="overflow-hidden mb-4 sm:mb-5">
-                  <motion.div
-                    variants={textReveal}
-                    className="inline-flex items-center gap-2.5 px-3.5 sm:px-4 py-1.5 rounded-full border border-cyan-500/30 text-cyan-300 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.18em] sm:tracking-[0.28em] bg-cyan-950/40 backdrop-blur-md max-w-full"
-                  >
-                    <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse shadow-[0_0_12px_#22d3ee] shrink-0" />
-                    <span className="truncate">Ready RBAC Platforms • Live Blueprint</span>
-                  </motion.div>
-                </div>
-
-                <h1
-                  className="text-[2.75rem] sm:text-7xl lg:text-[104px] xl:text-[120px] font-black tracking-tighter leading-[0.92] sm:leading-[0.88] mb-5 sm:mb-7 break-words"
-                  data-swiper-parallax="-300"
-                >
-                  <div className="overflow-hidden py-0.5 sm:py-1">
-                    <motion.div variants={textReveal}>READY RBAC</motion.div>
-                  </div>
-                  <div className="overflow-hidden py-0.5 sm:py-1">
-                    <motion.div
-                      variants={textReveal}
-                      className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-fuchsia-400"
-                    >
-                      PLATFORMS.
-                    </motion.div>
-                  </div>
-                </h1>
-
-                <motion.p
-                  variants={fadeUpVariant}
-                  className="text-[15px] sm:text-xl lg:text-2xl text-white/60 font-light max-w-2xl mb-8 sm:mb-10 leading-relaxed"
-                  data-swiper-parallax="-200"
-                >
-                  Role-based access platforms built for marketplaces, schools, hospitals, and enterprises—with our live service & order sandbox acting as a working blueprint.
-                </motion.p>
-
-                <motion.div
-                  variants={fadeUpVariant}
-                  className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4"
-                  data-swiper-parallax="-100"
-                >
-                  <MagneticButton
-                    onClick={() => setDemoOpen(true)}
-                    className="w-full sm:w-auto justify-center h-13 sm:h-14 md:h-16 px-7 sm:px-8 md:px-10 py-3.5 rounded-full bg-cyan-400 text-black font-black text-xs sm:text-sm uppercase tracking-widest flex items-center gap-3 hover:bg-cyan-300 hover:shadow-[0_0_45px_rgba(34,211,238,0.55)] transition-all"
-                  >
-                    Initialize Demo <ArrowRight size={17} />
-                  </MagneticButton>
-                  <MagneticButton
-                    onClick={scrollToExpertise}
-                    className="w-full sm:w-auto justify-center h-13 sm:h-14 md:h-16 px-7 sm:px-8 py-3.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/15 text-white font-bold text-xs sm:text-sm uppercase tracking-widest transition-all backdrop-blur-md"
-                  >
-                    Explore Stack
-                  </MagneticButton>
-                </motion.div>
-              </motion.div>
-
-              {/* Right Interactive 3D Telemetry Dashboard */}
-              <Tilt3DStage className="hidden md:flex w-full md:w-[44%] justify-center items-center z-10">
-                <motion.div
-                  variants={floatAnim}
-                  animate="animate"
-                  className="relative w-full max-w-[430px] aspect-square"
-                >
-                  <div className="absolute inset-0 bg-[#0A0F1D]/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-[0_30px_90px_rgba(34,211,238,0.16)] flex flex-col p-6 overflow-hidden">
-                    <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-cyan-400 via-white to-fuchsia-500" />
-                    <div className="flex justify-between items-center border-b border-white/10 pb-4 mb-5">
-                      <div className="flex gap-2">
-                        <span className="w-3 h-3 rounded-full bg-rose-500/80" />
-                        <span className="w-3 h-3 rounded-full bg-amber-400/80" />
-                        <span className="w-3 h-3 rounded-full bg-emerald-400/80" />
-                      </div>
-                      <span className="text-[11px] font-mono text-cyan-300 font-bold bg-cyan-500/10 border border-cyan-500/20 px-3 py-1 rounded-full">
-                        RBAC_CLUSTER :: LIVE
-                      </span>
-                    </div>
-
-                    <div className="flex-1 flex flex-col gap-5 justify-center">
-                      {[
-                        {
-                          label: "Super Admin Override",
-                          pct: "96%",
-                          grad: "from-cyan-500/50 to-cyan-300"
-                        },
-                        {
-                          label: "Admin Metrics Pipeline",
-                          pct: "84%",
-                          grad: "from-fuchsia-500/50 to-fuchsia-300"
-                        },
-                        {
-                          label: "Manager Approval Sync",
-                          pct: "72%",
-                          grad: "from-blue-500/50 to-indigo-300"
-                        },
-                        {
-                          label: "Commerce Blueprint Flow",
-                          pct: "91%",
-                          grad: "from-emerald-500/50 to-teal-300"
-                        }
-                      ].map((bar, idx) => (
-                        <div key={idx}>
-                          <div className="flex justify-between text-[11px] font-mono text-white/60 mb-1.5">
-                            <span>{bar.label}</span>
-                            <span className="text-white font-bold">
-                              {bar.pct}
-                            </span>
-                          </div>
-                          <div className="w-full h-2.5 bg-white/[0.05] rounded-full overflow-hidden">
-                            <motion.div
-                              initial={{ width: 0 }}
-                              whileInView={{ width: bar.pct }}
-                              transition={{
-                                duration: 1.3,
-                                delay: 0.25 + idx * 0.15
-                              }}
-                              className={`h-full rounded-full bg-gradient-to-r ${bar.grad}`}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="mt-4 pt-4 border-t border-white/10 flex justify-between text-[11px] font-mono text-white/45">
-                      <span>LATENCY: 18ms</span>
-                      <span className="text-emerald-400">JWT_VERIFIED</span>
-                    </div>
-                  </div>
-
-                  {/* Floating Telemetry Pill */}
-                  <motion.div
-                    variants={floatVariantReverse}
-                    animate="animate"
-                    className="absolute -bottom-6 -left-10 bg-[#05070E]/90 backdrop-blur-xl border border-cyan-400/30 px-5 py-4 rounded-2xl flex items-center gap-4 shadow-[0_20px_50px_rgba(0,0,0,0.8)]"
-                  >
-                    <div className="w-11 h-11 rounded-xl bg-cyan-500/15 flex items-center justify-center border border-cyan-400/30">
-                      <Activity
-                        className="text-cyan-300 animate-pulse"
-                        size={22}
-                      />
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-white/45 uppercase tracking-widest font-bold">
-                        4-Tier Isolation
-                      </div>
-                      <div className="text-xl font-black text-white">
-                        100% Active
-                      </div>
-                    </div>
-                  </motion.div>
-                </motion.div>
-              </Tilt3DStage>
-            </div>
-          </SwiperSlide>
-
-          {/* SLIDE 2: Gemini NLP AI Engine */}
-          <SwiperSlide>
-            <div className="relative w-full min-h-[100svh] md:h-full flex flex-col md:flex-row items-center justify-center md:justify-between px-4 sm:px-6 lg:px-20 pt-24 pb-16 md:pt-20 md:pb-0 overflow-hidden">
-              <div className="absolute right-0 top-1/2 -translate-y-1/2 w-[50vw] h-[100vh] bg-gradient-to-l from-fuchsia-900/20 to-transparent blur-3xl pointer-events-none" />
-
-              <motion.div
-                initial="hidden"
-                whileInView="show"
-                variants={staggerContainer}
-                className="w-full md:w-[54%] z-10 min-w-0"
-              >
-                <div className="overflow-hidden mb-4 sm:mb-5">
-                  <motion.div
-                    variants={textReveal}
-                    className="inline-flex items-center gap-2.5 px-3.5 sm:px-4 py-1.5 rounded-full border border-fuchsia-500/30 text-fuchsia-300 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] sm:tracking-[0.28em] bg-fuchsia-950/40 backdrop-blur-md"
-                  >
-                    <Cpu size={14} /> Architecture Pillar 02
-                  </motion.div>
-                </div>
-
-                <h1
-                  className="text-[2.75rem] sm:text-7xl lg:text-[104px] xl:text-[124px] font-black tracking-tighter leading-[0.92] sm:leading-[0.88] mb-5 sm:mb-7 break-words"
-                  data-swiper-parallax="-300"
-                >
-                  <div className="overflow-hidden py-0.5 sm:py-1">
-                    <motion.div variants={textReveal}>GEMINI NLP</motion.div>
-                  </div>
-                  <div className="overflow-hidden py-0.5 sm:py-1">
-                    <motion.div
-                      variants={textReveal}
-                      className="text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-pink-200 to-amber-300"
-                    >
-                      INTEGRATED.
-                    </motion.div>
-                  </div>
-                </h1>
-
-                <motion.p
-                  variants={fadeUpVariant}
-                  className="text-[15px] sm:text-xl lg:text-2xl text-white/60 font-light max-w-2xl mb-8 sm:mb-10 leading-relaxed"
-                  data-swiper-parallax="-200"
-                >
-                  Autonomous customer & role support powered by Google Gemini NLP with a resilient local RegEx fallback layer for uninterrupted uptime.
-                </motion.p>
-
-                <motion.div variants={fadeUpVariant} data-swiper-parallax="-100">
-                  <MagneticButton
-                    onClick={() => setDemoOpen(true)}
-                    className="w-full sm:w-auto justify-center h-13 sm:h-14 md:h-16 px-8 md:px-10 py-3.5 rounded-full bg-fuchsia-500 text-white font-black text-xs sm:text-sm uppercase tracking-widest flex items-center gap-3 hover:bg-fuchsia-400 hover:shadow-[0_0_45px_rgba(217,70,239,0.55)] transition-all"
-                  >
-                    Launch AI Core <ArrowRight size={17} />
-                  </MagneticButton>
-                </motion.div>
-              </motion.div>
-
-              {/* Right Interactive 3D AI Terminal */}
-              <Tilt3DStage className="hidden md:flex w-full md:w-[44%] justify-center items-center z-10">
-                <motion.div
-                  variants={floatAnim}
-                  animate="animate"
-                  className="w-full max-w-[460px] bg-[#080A12]/90 backdrop-blur-2xl rounded-[1.75rem] border border-fuchsia-500/25 shadow-[0_30px_100px_rgba(217,70,239,0.18)] overflow-hidden"
-                >
-                  <div className="bg-white/[0.04] px-5 py-3.5 flex items-center justify-between border-b border-white/10">
-                    <div className="flex items-center gap-2.5">
-                      <Terminal size={16} className="text-fuchsia-400" />
-                      <span className="text-xs font-mono text-white/60">
-                        gemini_nlp_router.js
-                      </span>
-                    </div>
-                    <span className="flex items-center gap-1.5 text-[10px] font-mono text-emerald-400">
-                      <Sparkles size={12} /> FALLBACK READY
-                    </span>
-                  </div>
-                  <div className="p-6 font-mono text-xs sm:text-sm leading-relaxed text-white/75 space-y-2.5">
-                    <p className="text-emerald-400">
-                      {">"} Initializing Gemini NLP ServiceBot...
-                    </p>
-                    <p className="text-white/50">
-                      {">"} Authenticating role context [CLIENT_NODE]
-                    </p>
-                    <p className="text-cyan-300">
-                      {">"} Pipeline status: 200 OK (Fallback Armed)
-                    </p>
-                    <div className="mt-3 p-4 rounded-xl bg-black/60 border border-fuchsia-500/20 text-fuchsia-200">
-                      {"{"}
-                      <br />
-                      &nbsp;&nbsp;"intent": "track_order_status",
-                      <br />
-                      &nbsp;&nbsp;"engine": "gemini-nlp-primary",
-                      <br />
-                      &nbsp;&nbsp;"fallback": "local-regex-engine",
-                      <br />
-                      &nbsp;&nbsp;"confidence": 0.99
-                      <br />
-                      {"}"}
-                    </div>
-                    <div className="flex items-center gap-2 pt-2 text-fuchsia-300">
-                      <span>{">"} Awaiting prompt</span>
-                      <motion.span
-                        animate={{ opacity: [0, 1, 0] }}
-                        transition={{ duration: 0.9, repeat: Infinity }}
-                        className="inline-block w-2.5 h-4 bg-fuchsia-400"
-                      />
-                    </div>
-                  </div>
-                </motion.div>
-              </Tilt3DStage>
-            </div>
-          </SwiperSlide>
-
-          {/* SLIDE 3: Isolated Multi-Tenant Sandbox */}
-          <SwiperSlide>
-            <div className="relative w-full min-h-[100svh] md:h-full flex flex-col md:flex-row items-center justify-center md:justify-between px-4 sm:px-6 lg:px-20 pt-24 pb-16 md:pt-20 md:pb-0 overflow-hidden">
-              <div className="absolute right-0 top-1/2 -translate-y-1/2 w-[50vw] h-[100vh] bg-gradient-to-l from-indigo-900/25 to-transparent blur-3xl pointer-events-none" />
-
-              <motion.div
-                initial="hidden"
-                whileInView="show"
-                variants={staggerContainer}
-                className="w-full md:w-[54%] z-10 min-w-0"
-              >
-                <div className="overflow-hidden mb-4 sm:mb-5">
-                  <motion.div
-                    variants={textReveal}
-                    className="inline-flex items-center gap-2.5 px-3.5 sm:px-4 py-1.5 rounded-full border border-indigo-400/30 text-indigo-300 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] sm:tracking-[0.28em] bg-indigo-950/40 backdrop-blur-md"
-                  >
-                    <Layers size={14} /> Architecture Pillar 03
-                  </motion.div>
-                </div>
-
-                <h1 className="text-[2.75rem] sm:text-7xl lg:text-[104px] xl:text-[124px] font-black tracking-tighter leading-[0.92] sm:leading-[0.88] mb-5 sm:mb-7 break-words">
-                  <div className="overflow-hidden py-0.5 sm:py-1">
-                    <motion.div variants={textReveal}>ISOLATED</motion.div>
-                  </div>
-                  <div className="overflow-hidden py-0.5 sm:py-1">
-                    <motion.div
-                      variants={textReveal}
-                      className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-purple-300 to-cyan-300"
-                    >
-                      SANDBOX.
-                    </motion.div>
-                  </div>
-                </h1>
-
-                <motion.p
-                  variants={fadeUpVariant}
-                  className="text-[15px] sm:text-xl lg:text-2xl text-white/60 font-light max-w-2xl mb-8 sm:mb-10 leading-relaxed"
-                >
-                  Zero leakage between blueprint demos and live production data. Multi-tenant isolation firewalls keep every workspace sealed.
-                </motion.p>
-
-                <motion.div variants={fadeUpVariant}>
-                  <MagneticButton
-                    onClick={() => setDemoOpen(true)}
-                    className="w-full sm:w-auto justify-center h-13 sm:h-14 md:h-16 px-8 md:px-10 py-3.5 rounded-full bg-white text-black font-black text-xs sm:text-sm uppercase tracking-widest flex items-center gap-3 hover:bg-slate-200 hover:shadow-[0_0_45px_rgba(255,255,255,0.35)] transition-all"
-                  >
-                    Test Firewall <Shield size={17} />
-                  </MagneticButton>
-                </motion.div>
-              </motion.div>
-
-              {/* Right Interactive 3D Rotating Hologram */}
-              <Tilt3DStage className="hidden md:flex w-full md:w-[44%] justify-center items-center z-10">
-                <div className="relative w-[340px] h-[340px] flex items-center justify-center">
-                  <motion.div
-                    animate={{ rotate: 360 }}
-                    transition={{
-                      duration: 22,
-                      repeat: Infinity,
-                      ease: "linear"
-                    }}
-                    className="absolute inset-0 rounded-full border border-dashed border-indigo-400/50"
-                  />
-                  <motion.div
-                    animate={{ rotate: -360 }}
-                    transition={{
-                      duration: 16,
-                      repeat: Infinity,
-                      ease: "linear"
-                    }}
-                    className="absolute inset-6 rounded-full border-2 border-purple-500/40 shadow-[0_0_45px_rgba(129,140,248,0.25)]"
-                  />
-                  <motion.div
-                    animate={{ scale: [1, 1.08, 1] }}
-                    transition={{
-                      duration: 4,
-                      repeat: Infinity,
-                      ease: "easeInOut"
-                    }}
-                    className="w-28 h-28 bg-indigo-500/20 rounded-full flex items-center justify-center border border-indigo-300/60 shadow-[0_0_60px_rgba(129,140,248,0.6)] backdrop-blur-md"
-                  >
-                    <Database size={36} className="text-white" />
-                  </motion.div>
-
-                  <motion.div
-                    variants={floatAnim}
-                    animate="animate"
-                    className="absolute -top-2 right-0 bg-[#070A14]/90 border border-emerald-400/30 px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2"
-                  >
-                    <Lock className="text-emerald-400" size={15} />
-                    <span className="text-[11px] font-mono font-bold uppercase text-emerald-300">
-                      AES + JWT Sealed
-                    </span>
-                  </motion.div>
-
-                  <motion.div
-                    variants={floatVariantReverse}
-                    animate="animate"
-                    className="absolute -bottom-2 left-0 bg-[#070A14]/90 border border-indigo-400/30 px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2"
-                  >
-                    <ShieldCheck className="text-indigo-300" size={15} />
-                    <span className="text-[11px] font-mono font-bold uppercase text-indigo-200">
-                      Zero Prod Bleed
-                    </span>
-                  </motion.div>
-                </div>
-              </Tilt3DStage>
-            </div>
-          </SwiperSlide>
-
-          {/* SLIDE 4: Immutable Audit Logs & Live Telemetry */}
-          <SwiperSlide>
-            <div className="relative w-full min-h-[100svh] md:h-full flex flex-col md:flex-row items-center justify-center md:justify-between px-4 sm:px-6 lg:px-20 pt-24 pb-16 md:pt-20 md:pb-0 overflow-hidden">
-              <div className="absolute right-0 top-1/2 -translate-y-1/2 w-[50vw] h-[100vh] bg-gradient-to-l from-rose-900/20 to-transparent blur-3xl pointer-events-none" />
-
-              <motion.div
-                initial="hidden"
-                whileInView="show"
-                variants={staggerContainer}
-                className="w-full md:w-[54%] z-10 min-w-0"
-              >
-                <div className="overflow-hidden mb-4 sm:mb-5">
-                  <motion.div
-                    variants={textReveal}
-                    className="inline-flex items-center gap-2.5 px-3.5 sm:px-4 py-1.5 rounded-full border border-rose-500/30 text-rose-300 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] sm:tracking-[0.28em] bg-rose-950/40 backdrop-blur-md"
-                  >
-                    <Activity size={14} /> Architecture Pillar 04
-                  </motion.div>
-                </div>
-
-                <h1 className="text-[2.75rem] sm:text-7xl lg:text-[104px] xl:text-[124px] font-black tracking-tighter leading-[0.92] sm:leading-[0.88] mb-5 sm:mb-7 break-words">
-                  <div className="overflow-hidden py-0.5 sm:py-1">
-                    <motion.div variants={textReveal}>IMMUTABLE</motion.div>
-                  </div>
-                  <div className="overflow-hidden py-0.5 sm:py-1">
-                    <motion.div
-                      variants={textReveal}
-                      className="text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-orange-300 to-amber-200"
-                    >
-                      TELEMETRY.
-                    </motion.div>
-                  </div>
-                </h1>
-
-                <motion.p
-                  variants={fadeUpVariant}
-                  className="text-[15px] sm:text-xl lg:text-2xl text-white/60 font-light max-w-2xl mb-8 sm:mb-10 leading-relaxed"
-                >
-                  Track every privileged action, role switch, and order state mutation in real time with MongoDB aggregation analytics.
-                </motion.p>
-
-                <motion.div variants={fadeUpVariant}>
-                  <MagneticButton
-                    onClick={() => setDemoOpen(true)}
-                    className="w-full sm:w-auto justify-center h-13 sm:h-14 md:h-16 px-8 md:px-10 py-3.5 rounded-full bg-rose-500 text-white font-black text-xs sm:text-sm uppercase tracking-widest flex items-center gap-3 hover:bg-rose-400 hover:shadow-[0_0_45px_rgba(244,63,94,0.5)] transition-all"
-                  >
-                    Inspect Audit Logs <ArrowRight size={17} />
-                  </MagneticButton>
-                </motion.div>
-              </motion.div>
-
-              {/* Right Interactive 3D Audit Feed */}
-              <Tilt3DStage className="hidden md:flex w-full md:w-[44%] justify-center items-center z-10">
-                <motion.div
-                  variants={floatAnim}
-                  animate="animate"
-                  className="w-full max-w-[440px] bg-[#0A0B12]/90 backdrop-blur-2xl rounded-[1.75rem] border border-rose-500/25 shadow-[0_30px_90px_rgba(244,63,94,0.16)] p-6 space-y-3"
-                >
-                  <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-2">
-                    <span className="text-xs font-mono font-bold text-rose-300">
-                      LIVE_AUDIT_STREAM
-                    </span>
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
-                  </div>
-                  {[
-                    {
-                      tag: "SUPERADMIN",
-                      msg: "Policy override verified",
-                      time: "0.2s ago"
-                    },
-                    {
-                      tag: "ADMIN",
-                      msg: "User role elevated securely",
-                      time: "1.4s ago"
-                    },
-                    {
-                      tag: "MANAGER",
-                      msg: "Order #4092 approved",
-                      time: "3.1s ago"
-                    },
-                    {
-                      tag: "AGGREGATOR",
-                      msg: "Dashboard query (-40% latency)",
-                      time: "5.0s ago"
-                    }
-                  ].map((log, i) => (
+                <div className="w-full md:w-[54%] z-10 min-w-0">
+                  <div className="mb-4 sm:mb-5">
                     <div
-                      key={i}
-                      className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] font-mono text-xs"
+                      className={`inline-flex items-center gap-2.5 px-3.5 sm:px-4 py-1.5 rounded-full border text-[10px] sm:text-[11px] font-black uppercase tracking-[0.18em] sm:tracking-[0.26em] max-w-full ${slide.badgeClass}`}
                     >
-                      <div>
-                        <span className="text-rose-400 font-bold mr-2">
-                          [{log.tag}]
-                        </span>
-                        <span className="text-white/75">{log.msg}</span>
-                      </div>
-                      <span className="text-white/35 text-[10px]">
-                        {log.time}
-                      </span>
+                      {slide.badgeIcon}
+                      <span className="truncate">{slide.badgeText}</span>
                     </div>
-                  ))}
-                </motion.div>
-              </Tilt3DStage>
-            </div>
-          </SwiperSlide>
+                  </div>
+
+                  <h1
+                    className="text-[2.65rem] sm:text-7xl lg:text-[100px] xl:text-[116px] font-black tracking-tighter leading-[0.92] sm:leading-[0.88] mb-5 sm:mb-7 break-words"
+                    data-swiper-parallax="-260"
+                  >
+                    <div>{slide.titleTop}</div>
+                    <div
+                      className={`text-transparent bg-clip-text bg-gradient-to-r ${slide.titleGrad}`}
+                    >
+                      {slide.titleBottom}
+                    </div>
+                  </h1>
+
+                  <p
+                    className="text-[15px] sm:text-xl lg:text-2xl text-white/65 font-light max-w-2xl mb-8 sm:mb-10 leading-relaxed"
+                    data-swiper-parallax="-180"
+                  >
+                    {slide.desc}
+                  </p>
+
+                  <div
+                    className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4"
+                    data-swiper-parallax="-100"
+                  >
+                    <MagneticButton
+                      onClick={handleSignIn}
+                      className={`w-full sm:w-auto justify-center h-13 sm:h-14 md:h-15 px-7 sm:px-8 md:px-10 py-3.5 rounded-full bg-white text-black font-black text-xs sm:text-sm uppercase tracking-widest flex items-center gap-2.5 transition-all ${slide.primaryHover}`}
+                    >
+                      <LogIn size={16} /> Sign In to Portal <ArrowRight size={16} />
+                    </MagneticButton>
+                    <MagneticButton
+                      onClick={() => setDemoOpen(true)}
+                      className={`w-full sm:w-auto justify-center h-13 sm:h-14 md:h-15 px-7 sm:px-8 py-3.5 rounded-full border font-bold text-xs sm:text-sm uppercase tracking-widest flex items-center gap-2.5 transition-all ${slide.secondaryClass}`}
+                    >
+                      <Globe size={16} /> Try Live Sandbox
+                    </MagneticButton>
+                  </div>
+                </div>
+
+                {renderHeroVisual(slide.id)}
+              </div>
+            </SwiperSlide>
+          ))}
         </Swiper>
       </div>
 
       {/* Tilted Luxury Marquee Ribbon */}
       <div className="w-full overflow-hidden py-3 relative z-20">
-        <div className="w-full bg-gradient-to-r from-cyan-400 via-white to-fuchsia-400 text-black py-3.5 sm:py-4 overflow-hidden flex whitespace-nowrap rotate-[-1deg] scale-105 shadow-[0_0_40px_rgba(34,211,238,0.25)]">
-          <div className="animate-marquee font-black uppercase tracking-[0.2em] sm:tracking-[0.22em] text-[11px] sm:text-sm flex gap-8 sm:gap-10">
+        <div className="w-full bg-gradient-to-r from-cyan-400 via-white to-fuchsia-400 text-black py-3.5 sm:py-4 overflow-hidden flex whitespace-nowrap rotate-[-1deg] scale-105 shadow-[0_0_35px_rgba(34,211,238,0.2)]">
+          <div className="animate-marquee font-black uppercase tracking-[0.2em] text-[11px] sm:text-sm flex gap-8 sm:gap-10">
             <span>Ready RBAC Platforms</span>
             <span>•</span>
             <span>Marketplaces • Schools • Hospitals</span>
             <span>•</span>
-            <span>Google Gemini NLP + Fallback</span>
+            <span>Google Gemini API + Fallback</span>
             <span>•</span>
             <span>JWT & Bcrypt Security</span>
             <span>•</span>
@@ -2069,53 +1722,48 @@ export default function Home() {
             <span>•</span>
             <span>Marketplaces • Schools • Hospitals</span>
             <span>•</span>
-            <span>Google Gemini NLP + Fallback</span>
+            <span>Google Gemini API + Fallback</span>
             <span>•</span>
           </div>
         </div>
       </div>
 
-      {/* CINEMA UPGRADE 1: Apple-Style Scroll-Lift Auto-Playing 4-Role Product Movie */}
-      <InteractiveProductMovie onOpenDemo={() => setDemoOpen(true)} />
+      <InteractiveProductMovie
+        onOpenDemo={() => setDemoOpen(true)}
+        onSignIn={handleSignIn}
+        isDesktop={isDesktop}
+      />
 
-      {/* CINEMA UPGRADE 2: Interactive Live Domain Morph Simulator */}
       <DomainBlueprintsSection onOpenDemo={() => setDemoOpen(true)} />
 
-      {/* Live Animated 4-Tier Workflow Handoff Graph (Relay-Style) */}
       <LiveWorkflowOrchestrator onOpenDemo={() => setDemoOpen(true)} />
 
-      {/* Luminous Kinetic Statement Banner */}
-      <ScrollScene className="py-16 sm:py-24 lg:py-32 relative z-10 overflow-hidden border-y border-white/[0.06]">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_50%,rgba(34,211,238,0.12),transparent_70%)] pointer-events-none" />
+      {/* Statement Banner */}
+      <ScrollScene className="py-16 sm:py-24 lg:py-28 relative z-10 overflow-hidden border-y border-white/[0.06]">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_50%,rgba(34,211,238,0.1),transparent_70%)] pointer-events-none" />
         <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center relative z-10">
-          <p className="text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-[0.25em] sm:tracking-[0.3em] text-cyan-300 mb-4 sm:mb-6">
+          <p className="text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-[0.25em] text-cyan-300 mb-4 sm:mb-6">
             Engineering Philosophy
           </p>
-          <motion.h2
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7 }}
-            className="text-[1.75rem] sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.15] text-white/90"
-          >
+          <h2 className="text-[1.75rem] sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.15] text-white/90">
             Most platforms break under{" "}
             <span className="text-white/30">custom role chaos.</span>{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-fuchsia-400">
               H&P Solutions ships the RBAC foundation ready.
             </span>
-          </motion.h2>
+          </h2>
         </div>
       </ScrollScene>
 
-      {/* Feature Grid (Apple Swipe Deck on Mobile, 4-Col Grid on Desktop) */}
+      {/* Feature Grid */}
       <ScrollScene
         id="expertise-section"
-        className="py-16 sm:py-28 lg:py-36 relative z-10 scroll-mt-20"
+        className="py-16 sm:py-28 lg:py-32 relative z-10 scroll-mt-20"
       >
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
-          <div className="mb-10 sm:mb-20 md:flex justify-between items-end">
+          <div className="mb-10 sm:mb-16 md:flex justify-between items-end">
             <div>
-              <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.25em] sm:tracking-[0.3em] text-cyan-400 mb-3 sm:mb-4">
+              <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.25em] text-cyan-400 mb-3">
                 Enterprise Core
               </p>
               <h2 className="text-[2.2rem] sm:text-6xl md:text-7xl font-black tracking-tighter leading-none max-w-2xl">
@@ -2124,7 +1772,7 @@ export default function Home() {
               </h2>
             </div>
             <p className="text-white/50 text-sm sm:text-base font-medium max-w-md mt-4 md:mt-0 leading-relaxed">
-              A full-stack MERN ecosystem engineered for low-latency performance, clean separation of concerns, and unbreakable security boundaries.
+              A full-stack MERN ecosystem engineered for low-latency performance, clean separation of concerns, and strict security boundaries.
             </p>
           </div>
 
@@ -2149,35 +1797,34 @@ export default function Home() {
               num="03"
               icon={<Zap size={24} />}
               title="Gemini AI Core"
-              desc="Embedded NLP ServiceBot with local RegEx fallback for zero-downtime support."
+              desc="Embedded Google Gemini API ServiceBot with local RegEx fallback for reliable support."
             />
             <UltraCard
               num="04"
               icon={<LineChart size={24} />}
               title="Live Telemetry"
-              desc="Real-time operational metrics backed by optimized MongoDB aggregations."
+              desc="Operational metrics backed by optimized MongoDB aggregation pipelines."
             />
           </div>
         </div>
       </ScrollScene>
 
-      {/* Live Telemetry & Circular Gauge Section */}
       <LiveTelemetrySection />
 
-      {/* Holographic Core Blueprint & Tech Bento */}
-      <ScrollScene className="py-16 sm:py-28 lg:py-36 relative z-10 bg-white/[0.015] border-y border-white/[0.06] backdrop-blur-xl">
+      {/* Core Blueprint & Tech Bento */}
+      <ScrollScene className="py-16 sm:py-28 lg:py-32 relative z-10 bg-white/[0.015] border-y border-white/[0.06]">
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-2 gap-10 sm:gap-16 items-center">
           <div className="min-w-0">
-            <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.25em] sm:tracking-[0.3em] text-fuchsia-400 mb-3 sm:mb-4">
+            <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.25em] text-fuchsia-400 mb-3">
               System Architecture
             </p>
-            <h2 className="text-[2.2rem] sm:text-6xl md:text-7xl font-black tracking-tighter leading-[0.92] mb-8 sm:mb-10">
+            <h2 className="text-[2.2rem] sm:text-6xl md:text-7xl font-black tracking-tighter leading-[0.92] mb-8">
               CORE <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-fuchsia-400">
                 BLUEPRINT.
               </span>
             </h2>
-            <div className="space-y-6 sm:space-y-7">
+            <div className="space-y-6">
               <SpecRow
                 title="Express Secure REST API"
                 desc="Modular controller architecture with isolated JWT verification and role-guard middleware."
@@ -2188,7 +1835,7 @@ export default function Home() {
               />
               <SpecRow
                 title="MongoDB Aggregation Engine"
-                desc="Indexed aggregation pipelines cutting admin analytics dashboard load times by 40%."
+                desc="Indexed aggregation pipelines cutting admin analytics dashboard load times by ~40%."
               />
             </div>
           </div>
@@ -2222,28 +1869,23 @@ export default function Home() {
         </div>
       </ScrollScene>
 
-      {/* Validated Engineering Reviews (Apple Swipe Deck on Mobile, 3-Col Grid on Desktop) */}
-      <ScrollScene className="py-16 sm:py-28 lg:py-36 relative z-10">
+      {/* Validated Engineering Reviews */}
+      <ScrollScene className="py-16 sm:py-28 lg:py-32 relative z-10">
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-16 gap-5 sm:gap-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-14 gap-5">
             <div>
-              <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.25em] sm:tracking-[0.3em] text-cyan-400 mb-3">
+              <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.25em] text-cyan-400 mb-3">
                 Trusted Infrastructure
               </p>
               <h2 className="text-[2rem] sm:text-5xl lg:text-6xl font-black tracking-tighter leading-none">
                 VALIDATED BY LEADERS.
               </h2>
             </div>
-            <div className="flex items-center gap-3.5 sm:gap-4 bg-white/[0.03] border border-white/10 px-5 sm:px-6 py-3 sm:py-4 rounded-2xl w-max backdrop-blur-md">
+            <div className="flex items-center gap-3.5 bg-white/[0.03] border border-white/10 px-5 py-3 rounded-2xl w-max">
               <span className="font-black text-2xl sm:text-3xl text-white">4.9</span>
               <div className="flex gap-1">
                 {[1, 2, 3, 4, 5].map((i) => (
-                  <Star
-                    key={i}
-                    size={15}
-                    className="text-amber-400"
-                    fill="#FBBF24"
-                  />
+                  <Star key={i} size={15} className="text-amber-400" fill="#FBBF24" />
                 ))}
               </div>
             </div>
@@ -2273,16 +1915,12 @@ export default function Home() {
         </div>
       </ScrollScene>
 
-      {/* Massive Luxury CTA */}
-      <ScrollScene className="py-24 sm:py-36 relative z-10 overflow-hidden">
-        <motion.div
-          variants={floatAnim}
-          animate="animate"
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[90vw] max-w-[750px] aspect-square bg-gradient-to-b from-cyan-500/20 to-fuchsia-500/20 rounded-full blur-[110px] -z-10"
-        />
+      {/* Bottom CTA (Sign In + Sandbox Pair) */}
+      <ScrollScene className="py-24 sm:py-32 relative z-10 overflow-hidden">
+        <div className="hidden md:block absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[720px] aspect-square bg-gradient-to-b from-cyan-500/20 to-fuchsia-500/20 rounded-full blur-[110px] -z-10" />
         <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center">
-          <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.25em] sm:tracking-[0.35em] text-cyan-300 mb-5 sm:mb-6">
-            Interactive Live Environment
+          <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.25em] text-cyan-300 mb-5">
+            Production Portal & Interactive Sandbox
           </p>
           <h2 className="text-[3rem] sm:text-7xl md:text-[104px] font-black tracking-tighter leading-[0.88] mb-8 sm:mb-10">
             SYSTEM{" "}
@@ -2290,33 +1928,47 @@ export default function Home() {
               READY.
             </span>
           </h2>
-          <MagneticButton
-            onClick={() => setDemoOpen(true)}
-            className="w-full sm:w-auto justify-center bg-white text-black px-8 sm:px-14 py-4 sm:py-6 rounded-full font-black text-sm sm:text-xl uppercase tracking-widest hover:shadow-[0_0_70px_rgba(34,211,238,0.45)] transition-shadow inline-flex items-center gap-3"
-          >
-            Initialize Sandbox <ArrowRight size={20} />
-          </MagneticButton>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 max-w-xl mx-auto">
+            <MagneticButton
+              onClick={handleSignIn}
+              className="justify-center bg-white text-black px-8 sm:px-10 py-4 sm:py-5 rounded-full font-black text-xs sm:text-base uppercase tracking-widest hover:bg-cyan-300 hover:shadow-[0_0_50px_rgba(34,211,238,0.4)] transition-all inline-flex items-center gap-2.5"
+            >
+              <LogIn size={18} /> Sign In to Portal <ArrowRight size={18} />
+            </MagneticButton>
+            <MagneticButton
+              onClick={() => setDemoOpen(true)}
+              className="justify-center bg-cyan-500/15 hover:bg-cyan-400/25 border border-cyan-400/40 text-cyan-200 hover:text-white px-8 sm:px-10 py-4 sm:py-5 rounded-full font-black text-xs sm:text-base uppercase tracking-widest transition-all inline-flex items-center gap-2.5"
+            >
+              <Globe size={18} /> Try Live Sandbox
+            </MagneticButton>
+          </div>
         </div>
       </ScrollScene>
 
-      {/* Minimal Footer */}
-      <footer className="border-t border-white/[0.06] py-8 px-4 sm:px-6 relative z-10 bg-black/60 backdrop-blur-md">
+      {/* Footer */}
+      <footer className="border-t border-white/[0.06] py-8 px-4 sm:px-6 relative z-10 bg-black/75">
         <div className="max-w-[1400px] mx-auto flex flex-col md:flex-row justify-between items-center text-[11px] sm:text-xs font-bold uppercase tracking-widest text-white/35 text-center md:text-left">
           <div>H&P Solutions © {new Date().getFullYear()} • RBAC Platforms</div>
-          <div className="flex gap-6 sm:gap-8 mt-4 md:mt-0">
+          <div className="flex flex-wrap justify-center gap-6 sm:gap-8 mt-4 md:mt-0">
+            <Link to="/login" className="hover:text-white transition-colors">
+              Sign In
+            </Link>
             <button
+              type="button"
               onClick={() => setDemoOpen(true)}
               className="hover:text-cyan-300 transition-colors"
             >
               Sandbox
             </button>
             <button
+              type="button"
               onClick={() => setPrivacyOpen(true)}
               className="hover:text-white transition-colors"
             >
               Privacy
             </button>
             <button
+              type="button"
               onClick={() => setTermsOpen(true)}
               className="hover:text-white transition-colors"
             >
@@ -2326,7 +1978,7 @@ export default function Home() {
         </div>
       </footer>
 
-      {/* --- HOLOGRAPHIC ACCESS PORTAL MODAL --- */}
+      {/* Live Sandbox Role Picker Modal */}
       <AnimatePresence>
         {demoOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4">
@@ -2334,28 +1986,30 @@ export default function Home() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-black/85 backdrop-blur-2xl"
+              className="absolute inset-0 bg-black/85 backdrop-blur-md"
               onClick={() => setDemoOpen(false)}
             />
 
             <motion.div
-              initial={{ opacity: 0, scale: 0.94, y: 20 }}
+              initial={{ opacity: 0, scale: 0.95, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94, y: 20 }}
-              transition={{ type: "spring", stiffness: 220, damping: 24 }}
-              className="relative w-full max-w-5xl bg-[#060811] border border-white/15 rounded-3xl overflow-hidden shadow-[0_0_120px_rgba(34,211,238,0.18)] max-h-[90vh] flex flex-col"
+              exit={{ opacity: 0, scale: 0.95, y: 16 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              className="relative w-full max-w-5xl bg-[#060811] border border-white/15 rounded-3xl overflow-hidden shadow-[0_0_100px_rgba(34,211,238,0.18)] max-h-[90vh] flex flex-col"
             >
-              <div className="p-5 sm:p-10 border-b border-white/[0.07] flex justify-between items-start gap-4 bg-gradient-to-b from-cyan-950/30 to-transparent shrink-0">
+              <div className="p-5 sm:p-9 border-b border-white/[0.07] flex justify-between items-start gap-4 bg-gradient-to-b from-cyan-950/30 to-transparent shrink-0">
                 <div className="min-w-0">
                   <h2 className="text-2xl sm:text-5xl font-black tracking-tighter text-white">
-                    ACCESS <span className="text-cyan-400">PORTAL.</span>
+                    LIVE <span className="text-cyan-400">SANDBOX.</span>
                   </h2>
-                  <p className="text-white/45 mt-1.5 sm:mt-2 text-[11px] sm:text-sm uppercase tracking-wider sm:tracking-widest font-bold">
-                    Select a node to auto-login into the 4-Tier RBAC sandbox
+                  <p className="text-white/45 mt-1.5 text-[11px] sm:text-sm uppercase tracking-wider font-bold">
+                    Pick a role to auto-login into the isolated 4-Tier RBAC demo
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setDemoOpen(false)}
+                  aria-label="Close modal"
                   className="text-white/40 hover:text-white bg-white/5 hover:bg-white/10 rounded-full p-2 sm:p-2.5 transition-colors shrink-0"
                 >
                   <X size={22} />
@@ -2391,10 +2045,23 @@ export default function Home() {
                   icon={<Key size={26} />}
                   title="Super Admin"
                   badge="TIER 04"
-                  desc="Full system override and Immutable Audit Log inspection."
+                  desc="Full system override, white-label mode switcher, and audit logs."
                   onClick={() => handleDemoSelect("superadmin")}
                   theme="rose"
                 />
+              </div>
+
+              <div className="px-5 sm:px-9 py-3.5 border-t border-white/[0.08] bg-black/50 flex flex-col sm:flex-row items-center justify-between gap-2.5 shrink-0">
+                <span className="text-xs text-white/50 font-medium">
+                  Have a registered production account?
+                </span>
+                <button
+                  type="button"
+                  onClick={handleSignIn}
+                  className="text-xs font-black uppercase tracking-widest text-cyan-300 hover:text-white inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <LogIn size={14} /> Sign In Normally <ArrowRight size={14} />
+                </button>
               </div>
             </motion.div>
           </div>
@@ -2419,7 +2086,6 @@ export default function Home() {
         )}
       </AnimatePresence>
 
-      {/* Global Luxury Keyframes & Smooth Mobile Scroll Utilities */}
       <style
         dangerouslySetInnerHTML={{
           __html: `
@@ -2446,12 +2112,10 @@ export default function Home() {
   );
 }
 
-// --- SUB-COMPONENTS ---
-
 function UltraCard({ num, icon, title, desc }) {
   return (
     <div className="w-[82vw] max-w-[320px] shrink-0 snap-center md:w-auto md:max-w-none flex">
-      <SpotlightCard className="p-6 sm:p-8 rounded-3xl border border-white/[0.08] bg-white/[0.025] hover:border-cyan-400/35 hover:-translate-y-1.5 group flex flex-col justify-between">
+      <SpotlightCard className="p-6 sm:p-8 rounded-3xl border border-white/[0.08] bg-[#080B14] md:bg-white/[0.025] hover:border-cyan-400/35 md:hover:-translate-y-1.5 transition-transform group flex flex-col justify-between">
         <div className="flex justify-between items-start mb-8 sm:mb-12">
           <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-white/60 group-hover:text-cyan-300 group-hover:scale-110 transition-all duration-300">
             {icon}
@@ -2461,7 +2125,7 @@ function UltraCard({ num, icon, title, desc }) {
           </div>
         </div>
         <div>
-          <h3 className="text-xl sm:text-2xl font-black mb-2.5 sm:mb-3 uppercase tracking-tight">
+          <h3 className="text-xl sm:text-2xl font-black mb-2.5 uppercase tracking-tight">
             {title}
           </h3>
           <p className="text-white/50 text-sm font-medium leading-relaxed">
@@ -2475,18 +2139,16 @@ function UltraCard({ num, icon, title, desc }) {
 
 function SpecRow({ title, desc }) {
   return (
-    <div className="flex items-start gap-3.5 sm:gap-4 border-b border-white/[0.07] pb-5 sm:pb-6 group">
+    <div className="flex items-start gap-3.5 border-b border-white/[0.07] pb-5 group">
       <CheckCircle2
         className="text-cyan-400 shrink-0 mt-1 group-hover:scale-110 transition-transform"
         size={19}
       />
       <div className="min-w-0">
-        <h4 className="text-lg sm:text-xl font-bold uppercase tracking-tight mb-1 sm:mb-1.5 group-hover:text-cyan-300 transition-colors break-words">
+        <h4 className="text-lg sm:text-xl font-bold uppercase tracking-tight mb-1 group-hover:text-cyan-300 transition-colors">
           {title}
         </h4>
-        <p className="text-white/50 text-sm leading-relaxed break-words">
-          {desc}
-        </p>
+        <p className="text-white/50 text-sm leading-relaxed">{desc}</p>
       </div>
     </div>
   );
@@ -2495,16 +2157,16 @@ function SpecRow({ title, desc }) {
 function BentoBox({ icon, title, subtitle, bg }) {
   return (
     <SpotlightCard
-      className={`p-5 sm:p-8 border border-white/[0.08] bg-gradient-to-b ${bg} rounded-2xl sm:rounded-3xl hover:-translate-y-1 group`}
+      className={`p-5 sm:p-8 border border-white/[0.08] bg-gradient-to-b ${bg} rounded-2xl sm:rounded-3xl md:hover:-translate-y-1 transition-transform group`}
     >
       <div className="flex flex-col justify-center items-center text-center">
-        <div className="mb-3 sm:mb-4 p-3 sm:p-3.5 rounded-2xl bg-black/50 border border-white/10 group-hover:scale-110 transition-transform duration-300">
+        <div className="mb-3 p-3 rounded-2xl bg-black/50 border border-white/10 group-hover:scale-110 transition-transform duration-300">
           {icon}
         </div>
         <h3 className="text-2xl sm:text-3xl font-black uppercase tracking-tighter">
           {title}
         </h3>
-        <p className="text-white/45 text-[9px] sm:text-[10px] font-black uppercase tracking-widest mt-1.5 sm:mt-2">
+        <p className="text-white/45 text-[9px] sm:text-[10px] font-black uppercase tracking-widest mt-1.5">
           {subtitle}
         </p>
       </div>
@@ -2517,24 +2179,24 @@ function ReviewCard({ name, role, text }) {
     <div className="w-[84vw] max-w-[330px] shrink-0 snap-center md:w-auto md:max-w-none flex">
       <SpotlightCard
         glowColor="rgba(217,70,239,0.14)"
-        className="p-6 sm:p-8 rounded-3xl border border-white/[0.08] bg-white/[0.025] hover:border-white/20 hover:-translate-y-1.5 group flex flex-col justify-between"
+        className="p-6 sm:p-8 rounded-3xl border border-white/[0.08] bg-[#080B14] md:bg-white/[0.025] hover:border-white/20 md:hover:-translate-y-1.5 transition-transform group flex flex-col justify-between"
       >
         <MessageSquareQuote
           size={32}
           className="absolute top-6 right-6 text-white/[0.06] group-hover:text-cyan-400/20 transition-colors"
         />
         <div>
-          <div className="flex gap-1 mb-4 sm:mb-5">
+          <div className="flex gap-1 mb-4">
             {[1, 2, 3, 4, 5].map((i) => (
               <Star key={i} size={14} className="text-amber-400" fill="#FBBF24" />
             ))}
           </div>
-          <p className="text-white/80 text-sm sm:text-base font-medium leading-relaxed mb-6 sm:mb-8">
+          <p className="text-white/80 text-sm sm:text-base font-medium leading-relaxed mb-6">
             "{text}"
           </p>
         </div>
-        <div className="flex items-center gap-3.5 pt-4 sm:pt-5 border-t border-white/[0.07]">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-tr from-cyan-500 to-fuchsia-500 flex items-center justify-center font-black text-black shrink-0">
+        <div className="flex items-center gap-3.5 pt-4 border-t border-white/[0.07]">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-cyan-500 to-fuchsia-500 flex items-center justify-center font-black text-black shrink-0">
             {name.charAt(0)}
           </div>
           <div className="min-w-0">
@@ -2560,9 +2222,7 @@ function HoloCard({ icon, title, badge, desc, onClick, theme }) {
       />
       <div className="relative z-10">
         <div className="flex items-center justify-between mb-4 sm:mb-6">
-          <div
-            className={`${t.icon} group-hover:scale-110 transition-all duration-300`}
-          >
+          <div className={`${t.icon} group-hover:scale-110 transition-all duration-300`}>
             {icon}
           </div>
           <span
@@ -2571,17 +2231,15 @@ function HoloCard({ icon, title, badge, desc, onClick, theme }) {
             {badge}
           </span>
         </div>
-        <h4 className="text-xl sm:text-3xl font-black uppercase tracking-tighter text-white/80 group-hover:text-white transition-colors mb-1.5 sm:mb-2">
+        <h4 className="text-xl sm:text-3xl font-black uppercase tracking-tighter text-white/80 group-hover:text-white transition-colors mb-1.5">
           {title}
         </h4>
         <p className="text-white/45 text-xs sm:text-sm font-medium leading-relaxed">
           {desc}
         </p>
       </div>
-
-      {/* Laser Scan Effect */}
       <div
-        className={`absolute top-0 left-0 w-full h-[2px] opacity-0 group-hover:opacity-100 group-hover:animate-scan ${t.laser}`}
+        className={`hidden md:block absolute top-0 left-0 w-full h-[2px] opacity-0 group-hover:opacity-100 group-hover:animate-scan ${t.laser}`}
       />
     </motion.div>
   );
@@ -2598,18 +2256,19 @@ function Modal({ title, children, close }) {
         onClick={close}
       />
       <motion.div
-        initial={{ opacity: 0, y: 20, scale: 0.96 }}
+        initial={{ opacity: 0, y: 16, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 20, scale: 0.96 }}
+        exit={{ opacity: 0, y: 16, scale: 0.96 }}
         className="bg-[#090B14] p-6 sm:p-10 border border-white/15 max-w-lg w-full relative z-10 rounded-3xl shadow-2xl"
       >
-        <h2 className="font-black text-2xl sm:text-3xl uppercase tracking-tighter mb-4 sm:mb-5">
+        <h2 className="font-black text-2xl sm:text-3xl uppercase tracking-tighter mb-4">
           {title}
         </h2>
         <div className="text-white/60 font-medium leading-relaxed mb-7 text-sm sm:text-base">
           {children}
         </div>
         <button
+          type="button"
           onClick={close}
           className="w-full bg-white text-black font-black py-3.5 sm:py-4 rounded-xl uppercase tracking-widest text-xs hover:bg-slate-200 transition-colors"
         >

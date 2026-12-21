@@ -71,7 +71,7 @@ export default function DemoRoleSwitcher() {
   };
 
   return (
-    <div className="fixed bottom-4 left-4 z-[70] select-none">
+    <div className="fixed bottom-4 left-4 z-30 max-w-[calc(100vw-2rem)] select-none">
       <div className="bg-[#080B14]/90 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-[0_18px_50px_rgba(0,0,0,0.85)] p-1.5">
         <div className="flex items-center justify-between gap-2 px-2 py-1">
           <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-amber-300">
@@ -95,7 +95,7 @@ export default function DemoRoleSwitcher() {
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <div className="flex items-center gap-1 pt-1">
+              <div className="flex flex-wrap items-center gap-1 pt-1">
                 {DEMO_ROLES.map((item) => {
                   const Icon = item.icon;
                   const isActive = currentUser.role === item.role;
